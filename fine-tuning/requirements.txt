@@ -1,0 +1,8 @@
+# Dependências do treino no Google Colab (GPU T4 gratuita).
+# QLoRA em 4 bits exige CUDA. Não instale este arquivo só para rodar os testes.
+transformers>=4.46
+peft>=0.13
+bitsandbytes>=0.44
+accelerate>=1.0
+datasets>=3.0
+pandas>=2.0

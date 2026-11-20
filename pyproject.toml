@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "comum"
+version = "0.1.0"
+description = "Provedor de LLM, embeddings locais e leitura de notas Markdown"
+requires-python = ">=3.11"
+dependencies = ["httpx>=0.27,<1"]
+
+[project.optional-dependencies]
+embeddings = ["sentence-transformers>=3.0,<4"]
+
+[tool.setuptools.packages.find]
+include = ["comum*"]
+
+[tool.pytest.ini_options]
+testpaths = [
+  "tests",
+  "comum/tests",
+  "rag-vault/tests",
+  "agente-web/tests",
+  "busca-semantica/tests",
+  "fine-tuning/tests",
+]
+pythonpath = [
+  "rag-vault",
+  "agente-web",
+  "busca-semantica",
+  "fine-tuning",
+]
+addopts = "-q --import-mode=importlib"

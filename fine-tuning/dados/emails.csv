@@ -1,0 +1,26 @@
+id,assunto,corpo,categoria
+1,Alinhamento de segunda,"Oi time. Vamos alinhar o relatório amanhã às 9h na sala 2.",trabalho
+2,Pedido de deploy,"Pode publicar a versão 1.4 do serviço de notas ainda hoje no ambiente interno?",trabalho
+3,Revisão de pull request,"Deixei comentários no PR do endpoint de saúde. Falta o teste do caso vazio.",trabalho
+4,Cobertura de plantão,"Vou ficar fora na sexta. Quem cobre o plantão do sistema de chamados?",trabalho
+5,Entrevista com candidato,"A entrevista técnica com a pessoa de backend ficou marcada para quinta às 15h.",trabalho
+6,Almoço de domingo,"Família, o almoço de domingo é na casa da tia às 12h30. Levem suco.",pessoal
+7,Aniversário da prima,"Não esquece: sábado é aniversário da prima. O presente combinado é um livro.",pessoal
+8,Veterinário,"O cachorro tem retorno no veterinário na quarta de manhã. Preciso sair mais cedo.",pessoal
+9,Churrasco,"Convite para o churrasco no sábado à tarde. Pode levar uma salada.",pessoal
+10,Compras de casa,"Lista da semana: café, arroz, fruta e ração. Sem pressa, é para a casa.",pessoal
+11,Fatura do cartão,"A fatura do cartão final fictício 4242 fechou em R$ 320,00 e vence na próxima sexta.",financeiro
+12,Boleto do condomínio,"O boleto do condomínio deste mês está disponível no aplicativo do prédio.",financeiro
+13,Transferência recebida,"Entrou o reembolso de R$ 80,00 da compra compartilhada. Pode conferir o extrato.",financeiro
+14,Imposto de renda,"Lembrete do contador: separar os informes até o fim do mês para a declaração.",financeiro
+15,Mensalidade da academia,"A mensalidade da academia venceu ontem. O valor combinado é R$ 99,00.",financeiro
+16,Resumo semanal de Python,"Boletim da comunidade: três links de tutoriais e um encontro online na terça.",newsletter
+17,Novidades de IA,"Newsletter do blog: um texto sobre RAG e outro sobre modelos pequenos. Sem ação pedida.",newsletter
+18,Digest de vagas,"Seleção semanal de vagas remotas de dados. Cancele se não quiser mais receber.",newsletter
+19,Boletim da cidade,"Informativo da prefeitura com a agenda cultural do fim de semana.",newsletter
+20,Links do podcast,"Os cinco links citados no episódio de ontem, em um único e-mail.",newsletter
+21,Produção fora do ar,"O healthcheck do serviço público está falhando agora. Precisamos olhar imediatamente.",urgente
+22,Acesso bloqueado hoje,"Minha conta do sistema interno bloqueou depois da troca de senha e tenho reunião em uma hora.",urgente
+23,Vazamento no apartamento,"Está vazando água da pia agora. O síndico pediu para avisar a manutenção hoje.",urgente
+24,Entrega hoje às 18h,"O relatório do cliente precisa sair hoje até 18h. Falta só a seção de riscos.",urgente
+25,Retorno de exame hoje,"A clínica pediu para eu retornar ainda hoje por causa de um resultado. Vou sair do escritório.",urgente

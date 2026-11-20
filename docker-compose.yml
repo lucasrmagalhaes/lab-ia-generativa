@@ -1,0 +1,136 @@
+# Laboratório de IA generativa.
+# Imagens oficiais com manifesto linux/arm64 e linux/amd64.
+# Segredos entram só por variável de ambiente, a partir do .env.
+
+name: lab-ia-generativa
+
+services:
+  qdrant:
+    image: qdrant/qdrant:v1.13.4
+    restart: unless-stopped
+    ports:
+      - "${QDRANT_PORTA:-127.0.0.1:6333}:6333"
+    volumes:
+      - qdrant_data:/qdrant/storage
+    mem_limit: 2g
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  rag-vault-api:
+    build:
+      context: .
+      dockerfile: rag-vault/Dockerfile
+    restart: unless-stopped
+    environment:
+      LLM_PROVEDOR: ${LLM_PROVEDOR:-gemini}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODELO: ${GEMINI_MODELO:-gemini-2.5-flash}
+      NVIDIA_API_KEY: ${NVIDIA_API_KEY:-}
+      NVIDIA_MODELO: ${NVIDIA_MODELO:-meta/llama-3.1-8b-instruct}
+      NVIDIA_BASE_URL: ${NVIDIA_BASE_URL:-https://integrate.api.nvidia.com/v1}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      OLLAMA_MODELO: ${OLLAMA_MODELO:-llama3.2}
+      VAULT_CAMINHO: /dados/vault
+      VAULT_REPO: ${VAULT_REPO:-}
+      VAULT_TOKEN: ${VAULT_TOKEN:-}
+      VAULT_CLONAR: ${VAULT_CLONAR:-false}
+      QDRANT_URL: http://qdrant:6333
+      QDRANT_COLECAO: ${QDRANT_COLECAO:-notas_exemplo}
+      EMBEDDING_MODELO: ${EMBEDDING_MODELO:-sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2}
+      EMBEDDINGS_PROVEDOR: ${EMBEDDINGS_PROVEDOR:-local}
+      HF_HOME: /cache/huggingface
+    volumes:
+      - ${VAULT_CAMINHO_HOST:-./dados/vault}:/dados/vault
+      - hf_cache:/cache/huggingface
+    ports:
+      - "${RAG_PORTA:-127.0.0.1:8000}:8000"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      - qdrant
+    mem_limit: 6g
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  rag-vault-ui:
+    build:
+      context: .
+      dockerfile: rag-vault/Dockerfile.ui
+    restart: unless-stopped
+    environment:
+      RAG_API_URL: http://rag-vault-api:8000
+    ports:
+      - "${RAG_UI_PORTA:-127.0.0.1:8501}:8501"
+    depends_on:
+      - rag-vault-api
+    mem_limit: 512m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  agente-web:
+    build:
+      context: .
+      dockerfile: agente-web/Dockerfile
+    restart: unless-stopped
+    environment:
+      LLM_PROVEDOR: ${LLM_PROVEDOR:-gemini}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODELO: ${GEMINI_MODELO:-gemini-2.5-flash}
+      NVIDIA_API_KEY: ${NVIDIA_API_KEY:-}
+      NVIDIA_MODELO: ${NVIDIA_MODELO:-meta/llama-3.1-8b-instruct}
+      NVIDIA_BASE_URL: ${NVIDIA_BASE_URL:-https://integrate.api.nvidia.com/v1}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      OLLAMA_MODELO: ${OLLAMA_MODELO:-llama3.2}
+    ports:
+      - "${AGENTE_PORTA:-127.0.0.1:8001}:8001"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    mem_limit: 1g
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  busca-semantica:
+    build:
+      context: .
+      dockerfile: busca-semantica/Dockerfile
+    restart: unless-stopped
+    environment:
+      VAULT_CAMINHO: /dados/vault
+      VAULT_REPO: ${VAULT_REPO:-}
+      VAULT_TOKEN: ${VAULT_TOKEN:-}
+      VAULT_CLONAR: ${VAULT_CLONAR:-false}
+      CHROMA_CAMINHO: /dados/chroma
+      CHROMA_COLECAO: ${CHROMA_COLECAO:-notas_exemplo}
+      EMBEDDING_MODELO: ${EMBEDDING_MODELO:-sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2}
+      EMBEDDINGS_PROVEDOR: ${EMBEDDINGS_PROVEDOR:-local}
+      HF_HOME: /cache/huggingface
+      ANONYMIZED_TELEMETRY: "FALSE"
+    volumes:
+      - ${VAULT_CAMINHO_HOST:-./dados/vault}:/dados/vault
+      - chroma_data:/dados/chroma
+      - hf_cache:/cache/huggingface
+    ports:
+      - "${BUSCA_PORTA:-127.0.0.1:8002}:8002"
+    mem_limit: 4g
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  qdrant_data:
+  chroma_data:
+  hf_cache:

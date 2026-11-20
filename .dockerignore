@@ -1,0 +1,11 @@
+.git
+.venv
+venv
+**/__pycache__
+**/.pytest_cache
+**/*.pyc
+.env
+dados/chroma
+dados/qdrant
+fine-tuning/modelo-emails
+**/.ipynb_checkpoints
