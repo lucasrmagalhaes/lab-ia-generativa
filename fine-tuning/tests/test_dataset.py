@@ -1,6 +1,5 @@
 from pathlib import Path
 
-import pytest
 
 from treinar_qlora import (
     CAMINHO_PADRAO,

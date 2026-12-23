@@ -1,4 +1,3 @@
-import pytest
 from fastapi.testclient import TestClient
 
 from agente_web.api import criar_aplicacao

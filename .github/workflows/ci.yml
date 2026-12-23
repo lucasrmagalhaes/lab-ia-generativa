@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - name: Instalar
+        run: pip install -r requirements-dev.txt ruff==0.14.0
+      - name: Erros de código
+        run: ruff check --select E9,F .
+      - name: Testes
+        # Embeddings e LLM são simulados. Nada baixa modelo nem usa chave.
+        run: pytest
