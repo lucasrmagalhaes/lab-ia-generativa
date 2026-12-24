@@ -1,0 +1,56 @@
+{
+  "mock": {
+    "rag": {
+      "estrito_por_caso": true,
+      "falhas_conhecidas": ["rag-r01", "rag-r02", "rag-r05", "rag-r07", "rag-r12"],
+      "minimos": {
+        "acerto": 0.8,
+        "recusa.recall": 1.0,
+        "recusa.precisao": 0.6471,
+        "recuperacao.acerto_fonte_k": 0.6429,
+        "recuperacao.recall_k": 0.5714,
+        "fidelidade.taxa_fiel": 1.0,
+        "fidelidade.respostas_com_citacao": 1.0
+      },
+      "maximos": {
+        "fidelidade.citacoes_invalidas": 0,
+        "observabilidade.spans_com_erro": 0
+      }
+    },
+    "agente": {
+      "estrito_por_caso": true,
+      "falhas_conhecidas": [],
+      "minimos": {
+        "acerto": 1.0,
+        "ferramenta.uso_correto": 1.0,
+        "urls.citou_urls_esperadas": 1.0
+      },
+      "maximos": {
+        "urls.urls_inventadas": 0
+      }
+    }
+  },
+  "real": {
+    "rag": {
+      "minimos": {
+        "acerto": 0.7,
+        "recusa.recall": 0.8,
+        "fidelidade.taxa_fiel": 0.8,
+        "juiz.aprovacao": 0.8
+      },
+      "maximos": {
+        "fidelidade.citacoes_invalidas": 2
+      }
+    },
+    "agente": {
+      "minimos": {
+        "acerto": 0.7,
+        "ferramenta.uso_correto": 0.9,
+        "juiz.aprovacao": 0.8
+      },
+      "maximos": {
+        "urls.urls_inventadas": 0
+      }
+    }
+  }
+}

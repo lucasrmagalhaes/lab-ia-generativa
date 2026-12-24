@@ -23,6 +23,7 @@ testpaths = [
   "agente-web/tests",
   "busca-semantica/tests",
   "fine-tuning/tests",
+  "evals/tests",
 ]
 pythonpath = [
   "rag-vault",
