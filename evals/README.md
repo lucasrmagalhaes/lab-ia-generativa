@@ -117,12 +117,12 @@ O módulo `comum/observabilidade.py` não tem dependência externa. Cada requisi
 | --- | --- | --- |
 | `POST /perguntar`, `POST /indexar`, `POST /pesquisar` | APIs | raiz HTTP. O `trace_id` volta no cabeçalho `X-Trace-Id` |
 | `rag.perguntar` | `ServicoRAG.perguntar` | `recusou`, `n_trechos`, `n_citacoes`, `citacoes_fora_dos_trechos`, entrada e saída resumidas |
-| `rag.recuperacao`, `rag.embedding_pergunta` | busca vetorial | `k`, `n_achados`, `ids` dos trechos |
+| `rag.recuperacao`, `rag.embedding_pergunta` | busca vetorial | `k`, `n_achados`, `ids` dos trechos (prefixo do SHA-256; em claro só com `OBS_CONTEUDO=1`) |
 | `rag.geracao` | chamada ao LLM | `n_trechos_contexto` |
 | `rag.indexar`, `rag.embedding_trechos` | indexação | notas incluídas e removidas, trechos gravados |
 | `agente.pesquisar` | `pesquisar_tema` | `chamadas_busca`, `n_fontes`, `parou_no_limite` |
 | `agente.passo_llm` | cada volta do ReAct | provedor |
-| `ferramenta.buscar_web` | `ColetorBusca` | `n_resultados`, `urls`. Erro da busca marca o span com `status: erro` |
+| `ferramenta.buscar_web` | `ColetorBusca` | `n_resultados`, `urls` (prefixo do SHA-256; em claro só com `OBS_CONTEUDO=1`). Erro da busca marca o span com `status: erro` |
 | `llm.gerar` | todo provedor de `comum/provedor.py` | `provedor`, `modelo`, `temperatura`, `tokens_entrada`, `tokens_saida`, `tokens_estimados`, `custo_usd` |
 
 Tokens: o Gemini informa `usageMetadata` (`promptTokenCount`, `candidatesTokenCount` e `thoughtsTokenCount`, que é cobrado como saída). O NIM informa `usage` e o Ollama, `prompt_eval_count` e `eval_count`. Sem isso, a conta é de 4 caracteres por token, com `tokens_estimados: true`. O span raiz soma tokens, custo e chamadas em `totais`.
@@ -135,18 +135,18 @@ Custo: tabela `PRECOS_USD_MTOK` em dólar por milhão de tokens (por exemplo, `g
 | --- | --- | --- |
 | `OBS_ATIVA` | `1` | `0` desliga traces e logs (vira no-op) |
 | `OBS_ARQUIVO` | vazio | Caminho de um JSONL que recebe uma linha por span. Vazio: as linhas saem no logger `observabilidade`, no stderr do serviço |
-| `OBS_CONTEUDO` | `0` | `1` grava pergunta, consulta e resposta, truncadas em 500 caracteres e com chaves, tokens e e-mails mascarados. No padrão, só tamanho e prefixo do SHA-256 |
+| `OBS_CONTEUDO` | `0` | `1` grava pergunta, consulta e resposta, truncadas em 500 caracteres e com chaves, tokens e e-mails mascarados, e os IDs de trecho e URLs em claro. No padrão, só tamanho e prefixo do SHA-256 |
 | `OBS_PRECO_ENTRADA_USD_MTOK`, `OBS_PRECO_SAIDA_USD_MTOK` | tabela | Preço por milhão de tokens, por cima da tabela |
 | `OBS_LIMITE_LATENCIA_MS` | vazio | Trace mais lento que isso gera um evento `alerta` em nível WARNING |
 
-O padrão é ligado e sem conteúdo: dá para depurar latência, tokens, recusa e citações sem guardar o que o usuário perguntou. Chave de API e cabeçalho HTTP nunca viram atributo. O eval força `OBS_ATIVA=0` quando a variável não está definida e coleta os spans em memória para o relatório.
+O padrão é ligado e sem conteúdo: dá para depurar latência, tokens, recusa e citações sem guardar o que o usuário perguntou. Num vault pessoal, o caminho da nota já diz muito, por isso os IDs de trecho também saem como hash; o mesmo trecho dá sempre o mesmo hash, então dá para comparar traces. Chave de API e cabeçalho HTTP nunca viram atributo. Falha da telemetria (arquivo sem permissão, payload de uso estranho, handler de log quebrado) perde a linha do trace, mas não derruba a requisição. O eval força `OBS_ATIVA=0` quando a variável não está definida e coleta os spans em memória para o relatório.
 
 ### Formato e exemplo
 
 Uma pergunta ao RAG, com `OBS_ARQUIVO` definido, gera estas linhas (a mais interna fecha primeiro; resumidas):
 
 ```json
-{"evento": "span", "trace_id": "b2d7b5924d8536c313ccf239a32bd430", "span_id": "21ef35066bb58a5b", "parent_span_id": "91e7d94485dd0233", "nome": "rag.recuperacao", "tipo": "recuperacao", "duracao_ms": 1.691, "status": "ok", "atributos": {"k": 4, "n_achados": 4, "ids": ["literatura/o-alienista.md#2", "bem-vindo.md#1", "literatura/o-alienista.md#1", "literatura/dom-casmurro.md#2"]}}
+{"evento": "span", "trace_id": "b2d7b5924d8536c313ccf239a32bd430", "span_id": "21ef35066bb58a5b", "parent_span_id": "91e7d94485dd0233", "nome": "rag.recuperacao", "tipo": "recuperacao", "duracao_ms": 1.691, "status": "ok", "atributos": {"k": 4, "n_achados": 4, "ids": ["7c1f0e5b2a9d", "0d3a6e41b8c2", "e5b9a0c47d13", "4a2f8c6d91e0"]}}
 {"evento": "span", "trace_id": "b2d7b5924d8536c313ccf239a32bd430", "span_id": "b60331dfb112d9f3", "parent_span_id": "e169bdc6ca6b17f5", "nome": "llm.gerar", "tipo": "geracao", "duracao_ms": 0.022, "status": "ok", "atributos": {"provedor": "falso", "modelo": "falso", "temperatura": 0.1, "entrada": {"chars": 2746, "sha256": "6fcdaf7e2614"}, "tokens_entrada": 835, "tokens_saida": 21, "tokens_estimados": true, "custo_usd": 0.0, "saida": {"chars": 81, "sha256": "3d6492d6baf7"}}}
 {"evento": "span", "trace_id": "b2d7b5924d8536c313ccf239a32bd430", "span_id": "91e7d94485dd0233", "parent_span_id": null, "nome": "rag.perguntar", "tipo": "requisicao", "duracao_ms": 1.931, "status": "ok", "atributos": {"servico": "rag-vault", "k": 4, "recusou": false, "n_trechos": 4, "n_citacoes": 1, "citacoes_fora_dos_trechos": 0}, "totais": {"tokens_entrada": 835, "tokens_saida": 21, "custo_usd": 0.0, "chamadas_llm": 1}}
 ```

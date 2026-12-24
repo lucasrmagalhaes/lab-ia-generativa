@@ -95,8 +95,11 @@ class ColetorBusca:
                 span.falhar(exc)
                 return f"A busca falhou: {exc}"
             normalizados = [normalizar_item(item) for item in resultados]
-            # URL de resultado público serve para depurar a citação do resumo.
-            span.definir(n_resultados=len(normalizados), urls=[item["url"] for item in normalizados])
+            # A URL pode carregar a consulta: hash, salvo com OBS_CONTEUDO=1.
+            span.definir(
+                n_resultados=len(normalizados),
+                urls=obs.identificadores([item["url"] for item in normalizados]),
+            )
             self.fontes.extend(normalizados)
             return formatar_resultados(normalizados)
 

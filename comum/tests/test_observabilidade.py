@@ -145,7 +145,42 @@ def test_rag_gera_spans_de_recuperacao_e_geracao(tmp_path: Path):
     assert raiz["atributos"]["citacoes_fora_dos_trechos"] == 1
     assert raiz["atributos"]["recusou"] is False
     assert raiz["totais"]["chamadas_llm"] == 1
-    assert spans["rag.recuperacao"]["atributos"]["ids"] == ["a.md#0"]
+    # Caminho de nota é dado do usuário: no padrão só o hash vai para o trace.
+    assert spans["rag.recuperacao"]["atributos"]["ids"] == obs.identificadores(["a.md#0"])
+    assert "a.md" not in json.dumps(registros)
+
+
+def test_ids_e_urls_em_claro_so_com_conteudo(monkeypatch):
+    assert obs.identificadores(["Pessoal/saude.md#0"])[0] != "Pessoal/saude.md#0"
+    monkeypatch.setenv("OBS_CONTEUDO", "1")
+    assert obs.identificadores(["Pessoal/saude.md#0"]) == ["Pessoal/saude.md#0"]
+
+
+def test_falha_da_telemetria_nao_derruba_a_geracao(monkeypatch):
+    def quebrar(registro):
+        raise TypeError("serializador quebrado")
+
+    monkeypatch.setattr(obs, "_emitir_sem_proteger", quebrar)
+    with obs.trace("raiz"):
+        assert ProvedorFalso("ok").gerar("p") == "ok"
+
+
+def test_usage_metadata_estranho_nao_derruba_o_gemini():
+    def responder(pedido: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "candidates": [{"content": {"parts": [{"text": "oi"}]}}],
+                "usageMetadata": {"promptTokenCount": "muitos"},
+            },
+        )
+
+    cliente = httpx.Client(transport=httpx.MockTransport(responder))
+    provedor = ProvedorGemini(api_key=CHAVE_FALSA, modelo="gemini-2.5-flash", cliente=cliente)
+    with obs.coletar() as registros:
+        assert provedor.gerar("pergunta") == "oi"
+    assert registros[0]["status"] == "ok"
+    assert registros[0]["atributos"]["uso_indisponivel"] is True
 
 
 def test_api_devolve_trace_id(tmp_path: Path):
@@ -176,7 +211,7 @@ def test_agente_aninha_ferramenta_e_conta_buscas():
     spans = _por_nome(registros)
     raiz = spans["agente.pesquisar"]
     assert spans["ferramenta.buscar_web"]["trace_id"] == raiz["trace_id"]
-    assert spans["ferramenta.buscar_web"]["atributos"]["urls"] == ["https://exemplo.test/a"]
+    assert spans["ferramenta.buscar_web"]["atributos"]["urls"] == obs.identificadores(["https://exemplo.test/a"])
     assert raiz["atributos"]["chamadas_busca"] == 1
     passos = [r for r in registros if r["nome"] == "agente.passo_llm"]
     assert len(passos) == 2

@@ -62,8 +62,7 @@ class ProvedorGemini(ProvedorLLM):
         with _span_geracao(self, prompt, sistema, temperatura) as span:
             payload = self._enviar(url, corpo, headers)
             texto = _texto_gemini(payload)
-            uso = obs.uso_gemini(payload)
-            _registrar_uso(span, self.modelo, prompt, sistema, texto, uso)
+            _registrar_uso(span, self.modelo, prompt, sistema, texto, lambda: obs.uso_gemini(payload))
             return texto
 
     def _enviar(self, url: str, corpo: dict, headers: dict) -> dict:
@@ -137,7 +136,7 @@ class ProvedorNvidia(ProvedorLLM):
             texto = (texto or "").strip()
             if not texto:
                 raise ProvedorErro("NVIDIA NIM devolveu uma resposta vazia.")
-            _registrar_uso(span, self.modelo, prompt, sistema, texto, _uso_openai(payload))
+            _registrar_uso(span, self.modelo, prompt, sistema, texto, lambda: _uso_openai(payload))
             return texto
 
 
@@ -191,10 +190,7 @@ class ProvedorOllama(ProvedorLLM):
             texto = ((payload.get("message") or {}).get("content") or "").strip()
             if not texto:
                 raise ProvedorErro("Ollama devolveu uma resposta vazia.")
-            uso = None
-            if payload.get("prompt_eval_count") is not None or payload.get("eval_count") is not None:
-                uso = (int(payload.get("prompt_eval_count") or 0), int(payload.get("eval_count") or 0), {})
-            _registrar_uso(span, self.modelo, prompt, sistema, texto, uso)
+            _registrar_uso(span, self.modelo, prompt, sistema, texto, lambda: _uso_ollama(payload))
             return texto
 
 
@@ -305,15 +301,29 @@ def _span_geracao(provedor: ProvedorLLM, prompt: str, sistema: str | None, tempe
 
 
 def _registrar_uso(span, modelo, prompt, sistema, texto, uso) -> None:
-    """Tokens informados pelo provedor ou, sem eles, estimados por caracteres."""
+    """Tokens informados pelo provedor ou, sem eles, estimados por caracteres.
 
-    if uso is not None:
-        entrada, saida, extras = uso
-        span.registrar_uso(modelo, entrada, saida, estimado=False, extras=extras)
-    else:
-        entrada = obs.estimar_tokens(prompt) + obs.estimar_tokens(sistema)
-        span.registrar_uso(modelo, entrada, obs.estimar_tokens(texto), estimado=True)
-    span.definir(saida=obs.resumo_texto(texto))
+    Payload de uso estranho não pode derrubar uma geração que deu certo.
+    """
+
+    try:
+        if callable(uso):
+            uso = uso()
+        if uso is not None:
+            entrada, saida, extras = uso
+            span.registrar_uso(modelo, entrada, saida, estimado=False, extras=extras)
+        else:
+            entrada = obs.estimar_tokens(prompt) + obs.estimar_tokens(sistema)
+            span.registrar_uso(modelo, entrada, obs.estimar_tokens(str(texto)), estimado=True)
+        span.definir(saida=obs.resumo_texto(str(texto)))
+    except Exception:  # noqa: BLE001 - telemetria é melhor esforço
+        span.definir(uso_indisponivel=True)
+
+
+def _uso_ollama(payload: dict):
+    if payload.get("prompt_eval_count") is None and payload.get("eval_count") is None:
+        return None
+    return int(payload.get("prompt_eval_count") or 0), int(payload.get("eval_count") or 0), {}
 
 
 def _uso_openai(payload: dict):

@@ -109,6 +109,18 @@ def resumo_texto(texto: str | None) -> dict:
     return saida
 
 
+def identificadores(valores: list[str]) -> list[str]:
+    """IDs de trecho e URLs: o valor só com OBS_CONTEUDO=1; no padrão, o prefixo do SHA-256.
+
+    Num vault pessoal o caminho da nota já é dado do usuário, e a URL de
+    resultado pode carregar a consulta. O hash ainda deixa comparar traces.
+    """
+
+    if gravar_conteudo():
+        return [mascarar(str(v)) for v in valores]
+    return [hashlib.sha256(str(v).encode("utf-8")).hexdigest()[:12] for v in valores]
+
+
 def estimar_tokens(texto: str | None) -> int:
     """Aproximação de 4 caracteres por token, usada quando o provedor não informa."""
 
@@ -244,11 +256,14 @@ def span(nome: str, tipo: str = "interno", **atributos: Any) -> Iterator[Span | 
         atual.falhar(exc)
         raise
     finally:
-        atual.duracao_ms = (time.perf_counter() - atual._relogio) * 1000
         _span_atual.reset(marca)
-        _emitir(atual.registro())
-        if pai is None:
-            _verificar_alerta(atual)
+        try:
+            atual.duracao_ms = (time.perf_counter() - atual._relogio) * 1000
+            _emitir(atual.registro())
+            if pai is None:
+                _verificar_alerta(atual)
+        except Exception:  # telemetria nunca derruba a requisição
+            logger.debug("falha ao emitir span", exc_info=True)
 
 
 # Um trace é só um span sem pai. O nome separado deixa a intenção clara.
@@ -277,6 +292,13 @@ def _verificar_alerta(raiz: Span) -> None:
 
 
 def _emitir(registro: dict) -> None:
+    try:
+        _emitir_sem_proteger(registro)
+    except Exception:  # serialização ou handler de log quebrado: perde a linha, não a requisição
+        logger.debug("falha ao emitir registro de observabilidade", exc_info=True)
+
+
+def _emitir_sem_proteger(registro: dict) -> None:
     for coletor in list(_coletores):
         try:
             coletor(registro)

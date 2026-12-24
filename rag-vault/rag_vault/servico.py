@@ -173,8 +173,8 @@ class ServicoRAG:
             with obs.span("rag.embedding_pergunta", "embedding"):
                 vetor = self.embeddings.codificar([pergunta])[0]
             achados = self.armazen.buscar(vetor, k)
-            # IDs de trecho são caminhos do corpus, não conteúdo do usuário.
-            recuperacao.definir(n_achados=len(achados), ids=[t.citacao for t in achados])
+            # Num vault pessoal o caminho da nota é dado do usuário: hash, salvo com OBS_CONTEUDO=1.
+            recuperacao.definir(n_achados=len(achados), ids=obs.identificadores([t.citacao for t in achados]))
         if not achados:
             return {"pergunta": pergunta, "resposta": RECUSA, "citacoes": [], "trechos": []}
         sistema, usuario = montar_mensagens(pergunta, achados)
