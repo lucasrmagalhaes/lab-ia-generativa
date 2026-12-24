@@ -12,7 +12,8 @@ O corpus versionado é público: trechos de Machado de Assis (domínio público)
 | `agente-web/` | Agente ReAct (LangChain) com busca DuckDuckGo. `POST /pesquisar` devolve resumo em português e as URLs que a busca retornou. |
 | `busca-semantica/` | Um vetor por nota no Chroma, MMR e sugestão de `[[wikilink]]`. Não chama LLM. |
 | `fine-tuning/` | QLoRA de um modelo pequeno para classificar e-mail sintético em cinco categorias. O treino pede GPU NVIDIA e está no notebook de Colab. |
-| `comum/` | Provedor de LLM, embeddings locais e leitura das notas. Os serviços importam daqui. |
+| `comum/` | Provedor de LLM, embeddings locais, leitura das notas e observabilidade (traces em JSON). Os serviços importam daqui. |
+| `evals/` | Golden set e eval do RAG e do agente, com modo mock no CI e piso mínimo. Ver [evals/README.md](evals/README.md). |
 
 Pergunta sobre o conteúdo das notas cabe no `rag-vault`, porque a resposta cita o arquivo e acompanha uma nota editada. Classificar um e-mail num rótulo fechado cabe no `fine-tuning`.
 
@@ -133,6 +134,14 @@ uvicorn rag_vault.api:app --host 127.0.0.1 --port 8000
 
 O comando roda dentro de `rag-vault/`, com o `PYTHONPATH` apontando para essa pasta. Os READMEs de `agente-web/`, `busca-semantica/` e `fine-tuning/` repetem o caminho de cada serviço. A suíte de testes usa armazenamento em memória e não precisa do Qdrant.
 
+## Evals e observabilidade
+
+`python -m evals`, na raiz, roda 35 casos rotulados contra o `rag-vault` e o `agente-web`. O modo padrão é mock: determinístico, sem chave e sem baixar modelo. Ele mede acerto, recusa nas gap questions, recuperação (recall@k, MRR), fidelidade das citações e, no agente, o uso da busca e as URLs citadas. Abaixo do piso de `evals/limites.json`, sai com código 1, e o CI roda esse passo. `--modo real` usa o LLM configurado e `--juiz` acrescenta um juiz com nota de 0 a 5.
+
+Os serviços gravam um trace por requisição, em JSON, com spans de recuperação, geração e ferramenta, latência, tokens (do `usageMetadata` do Gemini, quando vem) e custo estimado. O `trace_id` volta no cabeçalho `X-Trace-Id`. Fica ligado por padrão, sem gravar o texto das perguntas; `OBS_ATIVA=0` desliga.
+
+Métricas, piso, formato do relatório e dos traces: [evals/README.md](evals/README.md).
+
 ## Corpus de exemplo
 
 Cinco notas em `dados/vault/`:
@@ -149,7 +158,7 @@ Machado de Assis morreu em 1908. Os trechos estão com ortografia atualizada a p
 
 ## Resultados
 
-Este repositório não inclui métrica medida de treino nem de recuperação. Não há loss, acurácia, recall ou avaliação humana registrados.
+Este repositório não inclui métrica medida de treino, nem avaliação humana. As métricas de recuperação e de resposta registradas vêm do eval mock (`python -m evals`), que usa dublês de embedding e de LLM. Elas travam regressão do código, mas não medem a qualidade do Gemini. Para isso existe o `--modo real`, que não tem resultado versionado.
 
 O que está versionado, e dá para conferir no código e nos testes:
 
@@ -174,5 +183,7 @@ O modelo está em `.env.example`. Resumo:
 | `QDRANT_COLECAO`, `CHROMA_COLECAO` | Nome das coleções. Padrão: `notas_exemplo` |
 | `EMBEDDING_MODELO`, `EMBEDDINGS_PROVEDOR` | Embedding local, ou `falso` nos testes |
 | `QDRANT_PORTA`, `RAG_PORTA`, `RAG_UI_PORTA`, `AGENTE_PORTA`, `BUSCA_PORTA` | Bind no host. Padrão: `127.0.0.1` |
+| `OBS_ATIVA`, `OBS_ARQUIVO`, `OBS_CONTEUDO` | Traces em JSON. Padrão: ligado, no stderr, sem o texto das perguntas |
+| `OBS_PRECO_ENTRADA_USD_MTOK`, `OBS_PRECO_SAIDA_USD_MTOK`, `OBS_LIMITE_LATENCIA_MS` | Preço para o custo estimado e alerta de latência |
 
 Um cliente HTTP (um fluxo de automação, por exemplo) chama `POST /pesquisar` no agente. Na mesma rede Docker o endereço interno é `http://agente-web:8001/pesquisar`, com corpo `{"tema": "..."}`.

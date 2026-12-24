@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 import uuid
 
+from comum import observabilidade as obs
 from comum.notas import dividir_em_trechos, listar_notas, planejar_atualizacao
 from comum.vault import VaultErro, garantir_vault
 
@@ -80,6 +81,12 @@ class ServicoRAG:
         self.config = config
 
     def indexar(self, forcar: bool = False) -> dict:
+        with obs.trace("rag.indexar", "requisicao", servico="rag-vault", forcar=forcar) as raiz:
+            relatorio = self._indexar(forcar)
+            raiz.definir(**{c: relatorio[c] for c in ("notas", "incluidas", "removidas", "trechos_gravados")})
+            return relatorio
+
+    def _indexar(self, forcar: bool) -> dict:
         try:
             garantir_vault(
                 self.config.vault_caminho,
@@ -110,7 +117,8 @@ class ServicoRAG:
                 )
             )
         if trechos:
-            vetores = self.embeddings.codificar([trecho.texto for trecho in trechos])
+            with obs.span("rag.embedding_trechos", "embedding", n_trechos=len(trechos)):
+                vetores = self.embeddings.codificar([trecho.texto for trecho in trechos])
             registros = [
                 Registro(
                     id=id_trecho(trecho.caminho, trecho.indice),
@@ -136,22 +144,45 @@ class ServicoRAG:
         }
 
     def perguntar(self, pergunta: str, k: int | None = None) -> dict:
+        with obs.trace("rag.perguntar", "requisicao", servico="rag-vault") as raiz:
+            raiz.definir(entrada=obs.resumo_texto(pergunta), k=self.config.k_padrao if k is None else k)
+            saida = self._perguntar(pergunta, k)
+            resposta = saida["resposta"]
+            ditas = PADRAO_CITACAO.findall(resposta)
+            raiz.definir(
+                recusou=resposta.strip() == RECUSA,
+                n_trechos=len(saida["trechos"]),
+                n_citacoes=len(saida["citacoes"]),
+                # Citação no texto que não veio da recuperação: sinal de alucinação.
+                citacoes_fora_dos_trechos=len(set(ditas) - {c["id"] for c in saida["citacoes"]}),
+                saida=obs.resumo_texto(resposta),
+            )
+            return saida
+
+    def _perguntar(self, pergunta: str, k: int | None) -> dict:
         pergunta = (pergunta or "").strip()
         if len(pergunta) < 2:
             raise ValorInvalido("Escreva uma pergunta.")
         k = self.config.k_padrao if k is None else k
         if k < 1 or k > 10:
             raise ValorInvalido("k precisa estar entre 1 e 10.")
-        if self.armazen.contar() == 0:
-            return {"pergunta": pergunta, "resposta": RECUSA, "citacoes": [], "trechos": []}
-        vetor = self.embeddings.codificar([pergunta])[0]
-        achados = self.armazen.buscar(vetor, k)
+        with obs.span("rag.recuperacao", "recuperacao", k=k) as recuperacao:
+            if self.armazen.contar() == 0:
+                recuperacao.definir(indice_vazio=True, n_achados=0)
+                return {"pergunta": pergunta, "resposta": RECUSA, "citacoes": [], "trechos": []}
+            with obs.span("rag.embedding_pergunta", "embedding"):
+                vetor = self.embeddings.codificar([pergunta])[0]
+            achados = self.armazen.buscar(vetor, k)
+            # Num vault pessoal o caminho da nota é dado do usuário: hash, salvo com OBS_CONTEUDO=1.
+            recuperacao.definir(n_achados=len(achados), ids=obs.identificadores([t.citacao for t in achados]))
         if not achados:
             return {"pergunta": pergunta, "resposta": RECUSA, "citacoes": [], "trechos": []}
         sistema, usuario = montar_mensagens(pergunta, achados)
-        texto = (self.provedor.gerar(usuario, sistema=sistema, temperatura=0.1) or "").strip()
-        if not texto:
-            texto = RECUSA
+        with obs.span("rag.geracao", "geracao", n_trechos_contexto=len(achados)) as geracao:
+            texto = (self.provedor.gerar(usuario, sistema=sistema, temperatura=0.1) or "").strip()
+            if not texto:
+                geracao.definir(resposta_vazia=True)
+                texto = RECUSA
         return {
             "pergunta": pergunta,
             "resposta": texto,

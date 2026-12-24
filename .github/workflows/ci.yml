@@ -28,3 +28,17 @@ jobs:
       - name: Testes
         # Embeddings e LLM são simulados. Nada baixa modelo nem usa chave.
         run: pytest
+      - name: Eval mock com piso mínimo
+        # Dublês de LLM, embeddings e busca. Sai com código 1 se cair abaixo de evals/limites.json.
+        env:
+          LLM_PROVEDOR: falso
+          EMBEDDINGS_PROVEDOR: falso
+          OBS_ATIVA: "0"
+        run: python -m evals --modo mock
+      - name: Guardar relatório do eval
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: relatorio-eval-py${{ matrix.python-version }}
+          path: evals/resultados/
+          if-no-files-found: ignore

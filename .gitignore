@@ -27,3 +27,6 @@ id_rsa
 id_ed25519
 credentials.json
 **/secrets.toml
+
+# Saídas do eval (relatórios e histórico) não entram no Git
+evals/resultados/

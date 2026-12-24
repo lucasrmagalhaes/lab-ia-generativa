@@ -13,6 +13,8 @@ from typing import Any, Mapping
 
 import httpx
 
+from comum import observabilidade as obs
+
 
 class ProvedorErro(RuntimeError):
     """Falha de configuração ou de resposta de um provedor gratuito."""
@@ -57,8 +59,11 @@ class ProvedorGemini(ProvedorLLM):
         if sistema:
             corpo["system_instruction"] = {"parts": [{"text": sistema}]}
         headers = {"x-goog-api-key": self.api_key, "Content-Type": "application/json"}
-        payload = self._enviar(url, corpo, headers)
-        return _texto_gemini(payload)
+        with _span_geracao(self, prompt, sistema, temperatura) as span:
+            payload = self._enviar(url, corpo, headers)
+            texto = _texto_gemini(payload)
+            _registrar_uso(span, self.modelo, prompt, sistema, texto, lambda: obs.uso_gemini(payload))
+            return texto
 
     def _enviar(self, url: str, corpo: dict, headers: dict) -> dict:
         try:
@@ -108,29 +113,31 @@ class ProvedorNvidia(ProvedorLLM):
             "Content-Type": "application/json",
             "Accept": "application/json",
         }
-        try:
-            resposta = _post(
-                self.cliente,
-                f"{self.base_url}/chat/completions",
-                corpo,
-                headers,
-                self.timeout,
-            )
-        except httpx.HTTPError as exc:
-            raise ProvedorErro(f"Falha de rede ao chamar a NVIDIA NIM: {exc}") from exc
-        if resposta.status_code >= 400:
-            raise ProvedorErro(
-                f"NVIDIA NIM respondeu HTTP {resposta.status_code}: {resposta.text[:300]}"
-            )
-        payload = resposta.json()
-        try:
-            texto = payload["choices"][0]["message"]["content"]
-        except (KeyError, IndexError, TypeError) as exc:
-            raise ProvedorErro("NVIDIA NIM devolveu um payload sem texto.") from exc
-        texto = (texto or "").strip()
-        if not texto:
-            raise ProvedorErro("NVIDIA NIM devolveu uma resposta vazia.")
-        return texto
+        with _span_geracao(self, prompt, sistema, temperatura) as span:
+            try:
+                resposta = _post(
+                    self.cliente,
+                    f"{self.base_url}/chat/completions",
+                    corpo,
+                    headers,
+                    self.timeout,
+                )
+            except httpx.HTTPError as exc:
+                raise ProvedorErro(f"Falha de rede ao chamar a NVIDIA NIM: {exc}") from exc
+            if resposta.status_code >= 400:
+                raise ProvedorErro(
+                    f"NVIDIA NIM respondeu HTTP {resposta.status_code}: {resposta.text[:300]}"
+                )
+            payload = resposta.json()
+            try:
+                texto = payload["choices"][0]["message"]["content"]
+            except (KeyError, IndexError, TypeError) as exc:
+                raise ProvedorErro("NVIDIA NIM devolveu um payload sem texto.") from exc
+            texto = (texto or "").strip()
+            if not texto:
+                raise ProvedorErro("NVIDIA NIM devolveu uma resposta vazia.")
+            _registrar_uso(span, self.modelo, prompt, sistema, texto, lambda: _uso_openai(payload))
+            return texto
 
 
 class ProvedorOllama(ProvedorLLM):
@@ -161,34 +168,37 @@ class ProvedorOllama(ProvedorLLM):
             "stream": False,
             "options": {"temperature": temperatura},
         }
-        try:
-            resposta = _post(
-                self.cliente,
-                f"{self.base_url}/api/chat",
-                corpo,
-                {"Content-Type": "application/json"},
-                self.timeout,
-            )
-        except httpx.HTTPError as exc:
-            raise ProvedorErro(
-                "Falha de rede ao chamar o Ollama. Confira se o serviço está no ar "
-                f"em {self.base_url}: {exc}"
-            ) from exc
-        if resposta.status_code >= 400:
-            raise ProvedorErro(
-                f"Ollama respondeu HTTP {resposta.status_code}: {resposta.text[:300]}"
-            )
-        payload = resposta.json()
-        texto = ((payload.get("message") or {}).get("content") or "").strip()
-        if not texto:
-            raise ProvedorErro("Ollama devolveu uma resposta vazia.")
-        return texto
+        with _span_geracao(self, prompt, sistema, temperatura) as span:
+            try:
+                resposta = _post(
+                    self.cliente,
+                    f"{self.base_url}/api/chat",
+                    corpo,
+                    {"Content-Type": "application/json"},
+                    self.timeout,
+                )
+            except httpx.HTTPError as exc:
+                raise ProvedorErro(
+                    "Falha de rede ao chamar o Ollama. Confira se o serviço está no ar "
+                    f"em {self.base_url}: {exc}"
+                ) from exc
+            if resposta.status_code >= 400:
+                raise ProvedorErro(
+                    f"Ollama respondeu HTTP {resposta.status_code}: {resposta.text[:300]}"
+                )
+            payload = resposta.json()
+            texto = ((payload.get("message") or {}).get("content") or "").strip()
+            if not texto:
+                raise ProvedorErro("Ollama devolveu uma resposta vazia.")
+            _registrar_uso(span, self.modelo, prompt, sistema, texto, lambda: _uso_ollama(payload))
+            return texto
 
 
 class ProvedorFalso(ProvedorLLM):
     """Substituto determinístico para testes. Não chama a rede."""
 
     nome = "falso"
+    modelo = "falso"
 
     def __init__(self, resposta: Any = "Resposta de teste.") -> None:
         self.resposta = resposta
@@ -198,9 +208,13 @@ class ProvedorFalso(ProvedorLLM):
         self.chamadas.append(
             {"prompt": prompt, "sistema": sistema, "temperatura": temperatura}
         )
-        if callable(self.resposta):
-            return self.resposta(prompt, sistema)
-        return str(self.resposta)
+        with _span_geracao(self, prompt, sistema, temperatura) as span:
+            if callable(self.resposta):
+                texto = self.resposta(prompt, sistema)
+            else:
+                texto = str(self.resposta)
+            _registrar_uso(span, self.modelo, prompt, sistema, texto, None)
+            return texto
 
 
 def criar_provedor(
@@ -270,6 +284,53 @@ def _post(
         return cliente.post(url, json=corpo, headers=headers)
     with httpx.Client(timeout=timeout) as proprio:
         return proprio.post(url, json=corpo, headers=headers)
+
+
+def _span_geracao(provedor: ProvedorLLM, prompt: str, sistema: str | None, temperatura: float):
+    """Span de geração. Guarda provedor, modelo e o resumo seguro da entrada."""
+
+    return obs.span(
+        "llm.gerar",
+        "geracao",
+        provedor=provedor.nome,
+        modelo=getattr(provedor, "modelo", None),
+        temperatura=temperatura,
+        entrada=obs.resumo_texto(prompt),
+        sistema=obs.resumo_texto(sistema),
+    )
+
+
+def _registrar_uso(span, modelo, prompt, sistema, texto, uso) -> None:
+    """Tokens informados pelo provedor ou, sem eles, estimados por caracteres.
+
+    Payload de uso estranho não pode derrubar uma geração que deu certo.
+    """
+
+    try:
+        if callable(uso):
+            uso = uso()
+        if uso is not None:
+            entrada, saida, extras = uso
+            span.registrar_uso(modelo, entrada, saida, estimado=False, extras=extras)
+        else:
+            entrada = obs.estimar_tokens(prompt) + obs.estimar_tokens(sistema)
+            span.registrar_uso(modelo, entrada, obs.estimar_tokens(str(texto)), estimado=True)
+        span.definir(saida=obs.resumo_texto(str(texto)))
+    except Exception:  # noqa: BLE001 - telemetria é melhor esforço
+        span.definir(uso_indisponivel=True)
+
+
+def _uso_ollama(payload: dict):
+    if payload.get("prompt_eval_count") is None and payload.get("eval_count") is None:
+        return None
+    return int(payload.get("prompt_eval_count") or 0), int(payload.get("eval_count") or 0), {}
+
+
+def _uso_openai(payload: dict):
+    uso = payload.get("usage") if isinstance(payload, dict) else None
+    if not isinstance(uso, dict):
+        return None
+    return int(uso.get("prompt_tokens") or 0), int(uso.get("completion_tokens") or 0), {}
 
 
 def _texto_gemini(payload: dict) -> str:
