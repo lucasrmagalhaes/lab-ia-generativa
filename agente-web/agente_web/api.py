@@ -5,9 +5,10 @@ from __future__ import annotations
 import logging
 import os
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Response
 from pydantic import BaseModel, Field
 
+from comum import observabilidade as obs
 from comum.provedor import ProvedorErro, criar_provedor
 
 from agente_web.agente import AgenteErro, ValorInvalido, pesquisar_tema
@@ -56,9 +57,12 @@ def criar_aplicacao(pesquisar=None) -> FastAPI:
         }
 
     @aplicacao.post("/pesquisar")
-    def pesquisar_rota(pedido: PedidoPesquisa) -> dict:
+    def pesquisar_rota(pedido: PedidoPesquisa, response: Response) -> dict:
         try:
-            return obter()(pedido.tema, pedido.max_passos)
+            with obs.trace("POST /pesquisar", "http") as raiz:
+                if raiz.trace_id:
+                    response.headers["X-Trace-Id"] = raiz.trace_id
+                return obter()(pedido.tema, pedido.max_passos)
         except ValorInvalido as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         except ProvedorErro as exc:

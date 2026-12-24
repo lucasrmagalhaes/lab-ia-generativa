@@ -16,6 +16,8 @@ from langchain_core.prompts import PromptTemplate
 from langchain_core.tools import Tool
 from pydantic import ConfigDict
 
+from comum import observabilidade as obs
+
 from agente_web.busca import formatar_resultados, normalizar_item
 
 MODELO_PROMPT = """Responda em português do Brasil. Você pesquisa um tema na web e escreve um resumo curto com as fontes.
@@ -70,7 +72,8 @@ class LLMAdaptado(LLM):
         run_manager: Optional[CallbackManagerForLLMRun] = None,
         **kwargs: Any,
     ) -> str:
-        texto = self.provedor.gerar(prompt)
+        with obs.span("agente.passo_llm", "geracao", provedor=getattr(self.provedor, "nome", None)):
+            texto = self.provedor.gerar(prompt)
         return _aplicar_paradas(texto, stop)
 
 
@@ -80,19 +83,33 @@ class ColetorBusca:
     def __init__(self, buscador) -> None:
         self.buscador = buscador
         self.fontes: list[dict] = []
+        self.chamadas = 0
 
     def __call__(self, consulta: str) -> str:
         consulta = (consulta or "").strip().strip('"').strip("'")
-        try:
-            resultados = self.buscador(consulta) or []
-        except Exception as exc:
-            return f"A busca falhou: {exc}"
-        normalizados = [normalizar_item(item) for item in resultados]
-        self.fontes.extend(normalizados)
-        return formatar_resultados(normalizados)
+        self.chamadas += 1
+        with obs.span("ferramenta.buscar_web", "ferramenta", consulta=obs.resumo_texto(consulta)) as span:
+            try:
+                resultados = self.buscador(consulta) or []
+            except Exception as exc:
+                span.falhar(exc)
+                return f"A busca falhou: {exc}"
+            normalizados = [normalizar_item(item) for item in resultados]
+            # URL de resultado público serve para depurar a citação do resumo.
+            span.definir(n_resultados=len(normalizados), urls=[item["url"] for item in normalizados])
+            self.fontes.extend(normalizados)
+            return formatar_resultados(normalizados)
 
 
 def pesquisar_tema(tema: str, provedor, buscador, max_passos: int = 4) -> dict:
+    with obs.trace("agente.pesquisar", "requisicao", servico="agente-web", max_passos=max_passos) as raiz:
+        raiz.definir(entrada=obs.resumo_texto(tema))
+        saida = _pesquisar(tema, provedor, buscador, max_passos, raiz)
+        raiz.definir(n_fontes=len(saida["fontes"]), saida=obs.resumo_texto(saida["resumo"]))
+        return saida
+
+
+def _pesquisar(tema: str, provedor, buscador, max_passos: int, raiz) -> dict:
     tema = (tema or "").strip()
     if len(tema) < 3:
         raise ValorInvalido("Descreva o tema com pelo menos 3 caracteres.")
@@ -122,8 +139,11 @@ def pesquisar_tema(tema: str, provedor, buscador, max_passos: int = 4) -> dict:
         saida = executor.invoke({"input": tema})
     except Exception as exc:
         raise AgenteErro(f"O agente não concluiu a pesquisa. Detalhe: {exc}") from exc
+    finally:
+        raiz.definir(chamadas_busca=coletor.chamadas)
     resumo = (saida.get("output") or "").strip()
     if "Agent stopped" in resumo or "iteration limit" in resumo.lower():
+        raiz.definir(parou_no_limite=True)
         resumo = (
             "A pesquisa parou antes de concluir. "
             "Tente um tema mais específico ou aumente max_passos."

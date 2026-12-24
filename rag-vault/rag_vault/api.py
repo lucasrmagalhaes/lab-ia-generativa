@@ -5,9 +5,10 @@ from __future__ import annotations
 import logging
 import os
 
-from fastapi import Body, FastAPI, HTTPException
+from fastapi import Body, FastAPI, HTTPException, Response
 from pydantic import BaseModel, Field
 
+from comum import observabilidade as obs
 from comum.embeddings import criar_embeddings
 from comum.provedor import ProvedorErro, criar_provedor
 from comum.vault import VaultErro
@@ -64,10 +65,12 @@ def criar_aplicacao(servico: ServicoRAG | None = None) -> FastAPI:
         }
 
     @aplicacao.post("/indexar")
-    def indexar(pedido: PedidoIndexar | None = Body(default=None)) -> dict:
+    def indexar(response: Response, pedido: PedidoIndexar | None = Body(default=None)) -> dict:
         forcar = bool(pedido.forcar) if pedido else False
         try:
-            return obter().indexar(forcar=forcar)
+            with obs.trace("POST /indexar", "http") as raiz:
+                _expor_trace(response, raiz)
+                return obter().indexar(forcar=forcar)
         except VaultErro as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         except ArmazenErro as exc:
@@ -76,9 +79,11 @@ def criar_aplicacao(servico: ServicoRAG | None = None) -> FastAPI:
             raise HTTPException(status_code=503, detail=str(exc)) from exc
 
     @aplicacao.post("/perguntar")
-    def perguntar(pedido: PedidoPergunta) -> dict:
+    def perguntar(pedido: PedidoPergunta, response: Response) -> dict:
         try:
-            return obter().perguntar(pedido.pergunta, k=pedido.k)
+            with obs.trace("POST /perguntar", "http") as raiz:
+                _expor_trace(response, raiz)
+                return obter().perguntar(pedido.pergunta, k=pedido.k)
         except ValorInvalido as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         except VaultErro as exc:
@@ -89,6 +94,13 @@ def criar_aplicacao(servico: ServicoRAG | None = None) -> FastAPI:
             raise HTTPException(status_code=503, detail=str(exc)) from exc
 
     return aplicacao
+
+
+def _expor_trace(response: Response, raiz) -> None:
+    """Devolve o trace_id no cabeçalho, para achar o trace a partir de uma resposta."""
+
+    if raiz.trace_id:
+        response.headers["X-Trace-Id"] = raiz.trace_id
 
 
 app = criar_aplicacao()
