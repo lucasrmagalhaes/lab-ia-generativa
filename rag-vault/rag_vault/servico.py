@@ -145,7 +145,7 @@ class ServicoRAG:
 
     def perguntar(self, pergunta: str, k: int | None = None) -> dict:
         with obs.trace("rag.perguntar", "requisicao", servico="rag-vault") as raiz:
-            raiz.definir(entrada=obs.resumo_texto(pergunta), k=k)
+            raiz.definir(entrada=obs.resumo_texto(pergunta), k=self.config.k_padrao if k is None else k)
             saida = self._perguntar(pergunta, k)
             resposta = saida["resposta"]
             ditas = PADRAO_CITACAO.findall(resposta)
