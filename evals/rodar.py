@@ -111,8 +111,14 @@ def executar(args: argparse.Namespace) -> dict:
 def main(argv: list[str] | None = None) -> int:
     args = _argumentos(argv)
     # O eval coleta os spans em memória. Fora isso, não polui o stderr do CI.
+    # Restaura o ambiente no fim, para não vazar para quem chamou (os testes).
+    obs_antes = os.environ.get("OBS_ATIVA")
     os.environ.setdefault("OBS_ATIVA", "0")
-    dados = executar(args)
+    try:
+        dados = executar(args)
+    finally:
+        if obs_antes is None:
+            os.environ.pop("OBS_ATIVA", None)
 
     todos_limites = json.loads(args.limites.read_text(encoding="utf-8"))
     limites = todos_limites.get(args.modo, {})

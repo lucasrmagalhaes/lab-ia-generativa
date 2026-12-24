@@ -138,3 +138,47 @@ def test_limites_estritos_por_caso():
 def test_juiz_no_mock_e_recusado(tmp_path: Path):
     with pytest.raises(SystemExit):
         main(["--juiz", "--saida", str(tmp_path)])
+
+
+def test_falha_conhecida_que_muda_de_motivo_derruba_o_piso():
+    dados = {
+        "apps": {
+            "rag": {
+                "metricas": {},
+                "casos": [{"id": "a", "acerto": False, "motivos": ["contém termo proibido: ['x']"]}],
+            }
+        }
+    }
+    limites = {"rag": {"estrito_por_caso": True, "falhas_conhecidas": {"a": "recusou pergunta respondível"}}}
+    alertas = relatorio.verificar_limites(dados, limites)
+    assert len(alertas) == 1 and "mudou de motivo" in alertas[0]
+    # Mesmo motivo: segue conhecida, sem alerta.
+    dados["apps"]["rag"]["casos"][0]["motivos"] = ["recusou pergunta respondível"]
+    assert relatorio.verificar_limites(dados, limites) == []
+
+
+def test_falha_conhecida_que_passa_so_avisa(tmp_path: Path):
+    limites = json.loads((PASTA / "limites.json").read_text(encoding="utf-8"))
+    limites["mock"]["rag"]["falhas_conhecidas"]["rag-r03"] = "recusou pergunta respondível"
+    arquivo = tmp_path / "limites.json"
+    arquivo.write_text(json.dumps(limites, ensure_ascii=False), encoding="utf-8")
+    codigo, dados = _rodar(tmp_path, "--apps", "rag", "--limites", str(arquivo))
+    assert codigo == 0
+    assert any("rag-r03" in aviso and "passou" in aviso for aviso in dados["avisos"])
+
+
+def test_apagar_casos_derruba_o_piso(tmp_path: Path):
+    casos = (PASTA / "casos_rag.jsonl").read_text(encoding="utf-8").splitlines()
+    arquivo = tmp_path / "casos_rag.jsonl"
+    arquivo.write_text("\n".join(casos[:-1]) + "\n", encoding="utf-8")
+    codigo, dados = _rodar(tmp_path, "--apps", "rag", "--casos-rag", str(arquivo))
+    assert codigo == 1
+    assert any("rag: casos" in alerta for alerta in dados["alertas"])
+
+
+def test_main_nao_vaza_obs_ativa(tmp_path: Path, monkeypatch):
+    import os
+
+    monkeypatch.delenv("OBS_ATIVA", raising=False)
+    _rodar(tmp_path, "--apps", "agente")
+    assert "OBS_ATIVA" not in os.environ

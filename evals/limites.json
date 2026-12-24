@@ -2,8 +2,15 @@
   "mock": {
     "rag": {
       "estrito_por_caso": true,
-      "falhas_conhecidas": ["rag-r01", "rag-r02", "rag-r05", "rag-r07", "rag-r12"],
+      "falhas_conhecidas": {
+        "rag-r01": "recusou pergunta respondível",
+        "rag-r02": "recusou pergunta respondível",
+        "rag-r05": "recusou pergunta respondível",
+        "rag-r07": "recusou pergunta respondível",
+        "rag-r12": "recusou pergunta respondível"
+      },
       "minimos": {
+        "casos": 25,
         "acerto": 0.8,
         "recusa.recall": 1.0,
         "recusa.precisao": 0.6471,
@@ -19,8 +26,9 @@
     },
     "agente": {
       "estrito_por_caso": true,
-      "falhas_conhecidas": [],
+      "falhas_conhecidas": {},
       "minimos": {
+        "casos": 10,
         "acerto": 1.0,
         "ferramenta.uso_correto": 1.0,
         "urls.citou_urls_esperadas": 1.0

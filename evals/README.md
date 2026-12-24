@@ -82,9 +82,11 @@ As duas apps trazem também `por_categoria` e `observabilidade`: latência p50 e
 
 ## Piso mínimo
 
-`limites.json` tem `minimos`, `maximos` e, no mock, `estrito_por_caso` com `falhas_conhecidas`. No mock tudo é determinístico, então o piso é o próprio baseline. Além disso, qualquer caso que falhe fora de `falhas_conhecidas` vira alerta. A quebra de um único caso derruba o eval (há teste para isso em `tests/test_evals.py`).
+`limites.json` tem `minimos`, `maximos` e, no mock, `estrito_por_caso` com `falhas_conhecidas`. No mock tudo é determinístico, então o piso é o próprio baseline. Além disso, qualquer caso que falhe fora de `falhas_conhecidas` vira alerta. A quebra de um único caso derruba o eval (há teste para isso em `tests/test_evals.py`). O mínimo de `casos` impede que apagar um caso do golden set passe despercebido.
 
-As falhas conhecidas do mock são cinco perguntas respondíveis em que a recuperação léxica não traz o trecho certo no top-4 (veja Achados). Quando uma delas passar, o relatório avisa para tirá-la da lista e travar a melhora.
+As falhas conhecidas do mock são cinco perguntas respondíveis em que a recuperação léxica não traz o trecho certo no top-4 (veja Achados). Cada uma fica registrada com o motivo esperado (`{"rag-r01": "recusou pergunta respondível"}`): se ela passar a falhar por outro motivo, como um termo proibido ou uma citação inválida, vira alerta. Quando uma delas passar, o relatório avisa para tirá-la da lista e travar a melhora; o eval não falha por isso.
+
+Os tetos `fidelidade.citacoes_invalidas` e `urls.urls_inventadas` ficam em zero por construção no mock, porque os dublês recusam ou trocam a resposta quando a citação ou a URL não chegou no prompt. Eles só medem alguma coisa no modo real.
 
 No modo real o piso é mais solto, porque LLM varia entre execuções: acerto de 70%, recall de recusa de 80%, juiz com 80% de aprovação (o curso dispara o alerta abaixo de 80%, que equivale à nota 4) e nenhuma URL inventada.
 
@@ -106,8 +108,10 @@ Baseline: RAG com 80% de acerto (20 de 25), agente com 100% (10 de 10). Gap ques
 
 As cinco falhas do RAG vêm da recuperação, e apontam duas coisas:
 
-1. **Trechos sem conteúdo ocupam o top-k.** O fatiamento gera um trecho só com o frontmatter (`#0`, "title, autor, fonte") e outro só com o título (`#1`). Com `k=4`, perguntas como "Em que ano Brás Cubas morreu?" recuperam `memorias-postumas.md#0` e `#1` e deixam de fora o `#2`, que tem a resposta. Tirar o frontmatter do índice ou juntar o título ao trecho seguinte deve ajudar também com o embedding real. Mas muda a numeração das citações, então fica como pendência, e o eval serve para medir a mudança.
-2. **O trecho não carrega o nome da obra.** O `#2` de Memórias póstumas diz "expirei" e não diz "Brás Cubas". O dublê léxico não liga as duas coisas. Um embedding semântico talvez ligue, e o modo real com `EMBEDDINGS_PROVEDOR=local` mostra se liga.
+1. **Trechos de metadado ocupam o top-k.** O fatiamento gera um trecho só com o frontmatter (`#0`: título, autor, fonte) e um trecho com o título e o parágrafo de apresentação da obra (`#1`: "Trecho do capítulo I... Obra de Machado de Assis..."). Os dois repetem o nome da obra e do autor, e por isso ganham das perguntas que citam esses nomes. Com `k=4`, "Em que ano Brás Cubas morreu?" recupera `memorias-postumas.md#0` e `#1` e deixa de fora o `#2`, que tem a resposta.
+2. **O trecho com a resposta não carrega o nome da obra.** O `#2` de Memórias póstumas diz "expirei" e não diz "Brás Cubas" nem "morreu". O dublê léxico não liga as duas coisas. Um embedding semântico talvez ligue, e o modo real com `EMBEDDINGS_PROVEDOR=local` mostra se liga.
+
+Medido no mock, tirando do índice só os trechos de frontmatter: o acerto vai de 80% para 88%, e o recall@k de 57,1% para 71,4%. Passam `rag-r07` e `rag-r12`. `rag-r01`, `rag-r02` e `rag-r05` continuam falhando, porque a causa dominante delas é a segunda (em `rag-r05`, a resposta gravada cita `dom-casmurro.md#2` e `#3`, e o `#2` não entra no top-4). Ou seja, o frontmatter explica parte das falhas, não todas. Mudar o fatiamento altera a numeração das citações, então fica como pendência, e o eval serve para medir a mudança.
 
 ## Observabilidade
 

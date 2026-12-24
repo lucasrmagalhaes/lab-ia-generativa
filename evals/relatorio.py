@@ -22,7 +22,9 @@ def verificar_limites(relatorio: dict, limites: dict) -> list[str]:
     `minimos` e `maximos` usam caminho com ponto dentro das métricas do app.
     Com `estrito_por_caso`, qualquer caso que falhe e não esteja em
     `falhas_conhecidas` também vira alerta: no mock determinístico, a quebra
-    de um único caso derruba o eval.
+    de um único caso derruba o eval. `falhas_conhecidas` pode ser lista de IDs
+    ou um objeto `{id: motivo}`; no segundo formato, a falha conhecida que
+    falhar por outro motivo também vira alerta, para não esconder regressão.
     """
 
     alertas: list[str] = []
@@ -41,11 +43,28 @@ def verificar_limites(relatorio: dict, limites: dict) -> list[str]:
             if valor is None or valor > teto:
                 alertas.append(f"{app}: {caminho} = {valor} acima do teto {teto}")
         if config.get("estrito_por_caso"):
-            conhecidas = set(config.get("falhas_conhecidas") or [])
+            conhecidas = falhas_conhecidas(config)
             for caso in relatorio["apps"][app]["casos"]:
-                if not caso["acerto"] and caso["id"] not in conhecidas:
-                    alertas.append(f"{app}: caso {caso['id']} falhou ({'; '.join(caso['motivos'])})")
+                if caso["acerto"]:
+                    continue
+                motivos = "; ".join(caso["motivos"])
+                if caso["id"] not in conhecidas:
+                    alertas.append(f"{app}: caso {caso['id']} falhou ({motivos})")
+                elif conhecidas[caso["id"]] and conhecidas[caso["id"]] not in motivos:
+                    alertas.append(
+                        f"{app}: falha conhecida {caso['id']} mudou de motivo "
+                        f"(esperado '{conhecidas[caso['id']]}', veio '{motivos}')"
+                    )
     return alertas
+
+
+def falhas_conhecidas(config: dict) -> dict[str, str | None]:
+    """Normaliza `falhas_conhecidas` para `{id: motivo esperado ou None}`."""
+
+    bruto = config.get("falhas_conhecidas") or {}
+    if isinstance(bruto, dict):
+        return {str(k): (str(v) if v else None) for k, v in bruto.items()}
+    return {str(item): None for item in bruto}
 
 
 def avisos_falhas_conhecidas(relatorio: dict, limites: dict) -> list[str]:
@@ -54,9 +73,11 @@ def avisos_falhas_conhecidas(relatorio: dict, limites: dict) -> list[str]:
         if app not in relatorio["apps"]:
             continue
         por_id = {c["id"]: c for c in relatorio["apps"][app]["casos"]}
-        for identificador in config.get("falhas_conhecidas") or []:
+        for identificador in falhas_conhecidas(config):
             caso = por_id.get(identificador)
-            if caso and caso["acerto"]:
+            if caso is None:
+                avisos.append(f"{app}: {identificador} está em falhas_conhecidas mas não existe nos casos")
+            elif caso["acerto"]:
                 avisos.append(
                     f"{app}: {identificador} passou e ainda está em falhas_conhecidas; "
                     "tire da lista para travar a melhora"

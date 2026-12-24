@@ -7,15 +7,20 @@
 - `LLMGravadoRAG`: devolve a resposta gravada para a pergunta, mas só se todo
   ID que ela cita estiver nos trechos do prompt. Se faltar algum, recusa com a
   frase exata, como faria um modelo fiel ao contexto. Assim o mock mede a
-  recuperação, a montagem do prompt e a validação de citação de verdade.
+  recuperação e a montagem do prompt de verdade.
 - `LLMGravadoAgente`: reproduz, em ordem, os turnos ReAct gravados do caso.
   Um Final Answer com URL que não está no prompt vira "não encontrei fontes".
 - `BuscaGravada`: devolve os resultados gravados no caso, ou levanta o erro
   gravado, e conta as chamadas.
 
 As respostas gravadas em `evals/gravacoes/` foram escritas à mão no formato
-que se espera do modelo; não são saídas reais do Gemini. O modo real com
-`--gravar` salva as saídas reais em `evals/resultados/` para revisão.
+que se espera do modelo; não são saídas reais do Gemini. O modo real grava as
+respostas obtidas em `evals/resultados/relatorio-real.json` para revisão.
+
+Limite do desenho: como os dublês recusam (RAG) ou trocam a resposta (agente)
+quando a citação ou a URL não chegou no prompt, `citacoes_invalidas` e
+`urls_inventadas` ficam em zero por construção no mock. Esses tetos só medem
+alguma coisa no modo real; no mock, regressão aparece como recusa indevida.
 """
 
 from __future__ import annotations
