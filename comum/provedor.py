@@ -38,7 +38,7 @@ class ProvedorGemini(ProvedorLLM):
     def __init__(
         self,
         api_key: str,
-        modelo: str = "gemini-2.5-flash",
+        modelo: str = "gemini-3.5-flash-lite",
         cliente: httpx.Client | None = None,
         timeout: float = 60,
     ) -> None:
@@ -242,7 +242,7 @@ def criar_provedor(
             )
         return ProvedorGemini(
             api_key=chave,
-            modelo=(env.get("GEMINI_MODELO") or "gemini-2.5-flash").strip(),
+            modelo=(env.get("GEMINI_MODELO") or "gemini-3.5-flash-lite").strip(),
             cliente=cliente,
         )
     if escolhido == "nvidia":

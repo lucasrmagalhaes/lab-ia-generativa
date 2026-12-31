@@ -5,6 +5,8 @@ from __future__ import annotations
 import re
 import unicodedata
 
+from comum.citacoes import extrair_citacoes, remover_citacoes
+
 STOPWORDS = set(
     """
     a o e de da do das dos em no na nos nas num numa um uma uns umas que qual quais quem como
@@ -15,7 +17,6 @@ STOPWORDS = set(
 )
 
 PADRAO_URL = re.compile(r"https?://[^\s\)\]\}>,;\"']+")
-PADRAO_CITACAO = re.compile(r"\[([^\[\]\s]+?\.md#\d+)\]")
 
 
 def sem_acento(texto: str) -> str:
@@ -50,12 +51,8 @@ def urls(texto: str) -> list[str]:
 
 
 def citacoes(texto: str) -> list[str]:
-    vistas: list[str] = []
-    for item in PADRAO_CITACAO.findall(texto or ""):
-        if item not in vistas:
-            vistas.append(item)
-    return vistas
+    return extrair_citacoes(texto)
 
 
 def sem_citacoes(texto: str) -> str:
-    return PADRAO_CITACAO.sub(" ", texto or "")
+    return remover_citacoes(texto or "")

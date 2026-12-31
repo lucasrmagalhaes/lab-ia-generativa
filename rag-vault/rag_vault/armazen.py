@@ -68,8 +68,8 @@ class ArmazenMemoria:
     def buscar(self, vetor: list[float], k: int) -> list[Registro]:
         ordenados = sorted(
             self.registros,
-            key=lambda registro: similaridade_cosseno(vetor, registro.vetor),
-            reverse=True,
+            # Empate sai por caminho e índice, e não pela ordem em que a nota entrou.
+            key=lambda registro: (-similaridade_cosseno(vetor, registro.vetor), registro.caminho, registro.indice),
         )
         return ordenados[:k]
 

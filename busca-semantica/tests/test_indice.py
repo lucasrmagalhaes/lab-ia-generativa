@@ -59,3 +59,19 @@ def test_api_de_relacionadas(tmp_path: Path):
     assert resposta.json()["relacionadas"]
     ausente = cliente.post("/relacionadas", json={"caminho": "nao-existe.md"})
     assert ausente.status_code == 404
+
+
+def test_empate_nao_depende_da_ordem_de_indexacao(tmp_path: Path):
+    """Nota que entrou depois no índice não pode mudar a sugestão de quem empatou."""
+
+    servico = _servico(tmp_path)
+    modelo = "# Modelo\n\nReceita de pão de queijo mineiro com polvilho."
+    (servico.vault_caminho / "z.md").write_text(modelo, encoding="utf-8")
+    servico.indexar()
+    (servico.vault_caminho / "b.md").write_text(modelo, encoding="utf-8")
+    servico.indexar()
+    incremental = servico.relacionadas("receitas/pao.md", k=1)["relacionadas"]
+    servico.indexar(forcar=True)
+    do_zero = servico.relacionadas("receitas/pao.md", k=1)["relacionadas"]
+    assert incremental == do_zero
+    assert incremental[0]["caminho"] == "b.md"

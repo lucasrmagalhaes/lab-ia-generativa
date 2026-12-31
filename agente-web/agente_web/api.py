@@ -11,8 +11,9 @@ from pydantic import BaseModel, Field
 from comum import observabilidade as obs
 from comum.provedor import ProvedorErro, criar_provedor
 
-from agente_web.agente import AgenteErro, ValorInvalido, pesquisar_tema
-from agente_web.busca import buscar_duckduckgo
+from agente_web.agente import PRAZO_PADRAO, AgenteErro, ValorInvalido, pesquisar_tema
+from agente_web.busca import buscar_ddgs
+from agente_web.seguranca import resolver_dns
 
 logger = logging.getLogger("agente_web")
 
@@ -24,9 +25,12 @@ class PedidoPesquisa(BaseModel):
 
 def montar_pesquisa_padrao():
     provedor = criar_provedor()
+    prazo = float(os.getenv("AGENTE_PRAZO_SEGUNDOS") or PRAZO_PADRAO)
 
     def pesquisar(tema: str, max_passos: int = 4) -> dict:
-        return pesquisar_tema(tema, provedor, buscar_duckduckgo, max_passos=max_passos)
+        return pesquisar_tema(
+            tema, provedor, buscar_ddgs, max_passos=max_passos, prazo=prazo, resolver=resolver_dns
+        )
 
     return pesquisar
 
@@ -36,7 +40,7 @@ def criar_aplicacao(pesquisar=None) -> FastAPI:
     aplicacao = FastAPI(
         title="Agente web",
         description=(
-            "Pesquisa um tema com LangChain e DuckDuckGo e devolve um resumo em português. "
+            "Pesquisa um tema com LangChain e busca na web e devolve um resumo em português. "
             "Qualquer cliente HTTP pode chamar. O provedor sai das variáveis de ambiente."
         ),
         version="0.1.0",

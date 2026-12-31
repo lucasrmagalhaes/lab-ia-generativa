@@ -1,3 +1,4 @@
+import unicodedata
 from pathlib import Path
 
 from comum.notas import dividir_em_trechos, listar_notas, planejar_atualizacao
@@ -45,3 +46,19 @@ def test_plano_incremental():
     assert plano.manter == ("a.md",)
     assert plano.incluir == ("b.md", "d.md")
     assert plano.remover == ("c.md",)
+
+
+def test_bom_no_inicio_nao_esconde_o_titulo(tmp_path: Path):
+    (tmp_path / "nota.md").write_text("---\ntitle: Certo\n---\n\n# Outro", encoding="utf-8-sig")
+    assert listar_notas(tmp_path)[0].titulo == "Certo"
+
+
+def test_corte_nao_separa_a_letra_do_acento(tmp_path: Path):
+    """Arquivo gravado no macOS pode trazer o acento como caractere à parte."""
+
+    texto = "# T\n\n" + "ação é ã " * 60
+    (tmp_path / "nota.md").write_text(unicodedata.normalize("NFD", texto), encoding="utf-8")
+    nota = listar_notas(tmp_path)[0]
+    for sobreposicao in range(8, 20):
+        trechos = dividir_em_trechos(nota, tamanho=100, sobreposicao=sobreposicao)
+        assert not [t for t in trechos if unicodedata.combining(t.texto[0])]

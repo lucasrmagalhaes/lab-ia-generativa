@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-import re
 import uuid
 
 from comum import observabilidade as obs
+from comum.citacoes import extrair_citacoes, remover_citacoes
 from comum.notas import dividir_em_trechos, listar_notas, planejar_atualizacao
 from comum.vault import VaultErro, garantir_vault
 
@@ -13,7 +13,6 @@ from rag_vault.armazen import Registro
 from rag_vault.config import Config
 
 RECUSA = "Não encontrei isso no vault."
-PADRAO_CITACAO = re.compile(r"\[([^\[\]\s]+?\.md#\d+)\]")
 
 
 class ValorInvalido(ValueError):
@@ -55,12 +54,10 @@ def casar_citacoes(texto: str, trechos: list[Registro]) -> list[dict]:
     """Só devolve citação cujo ID foi de fato recuperado. ID inventado sai fora."""
 
     por_id = {trecho.citacao: trecho for trecho in trechos}
-    vistos: list[str] = []
-    for achado in PADRAO_CITACAO.findall(texto or ""):
-        if achado in por_id and achado not in vistos:
-            vistos.append(achado)
     citacoes = []
-    for identificador in vistos:
+    for identificador in extrair_citacoes(texto):
+        if identificador not in por_id:
+            continue
         trecho = por_id[identificador]
         citacoes.append(
             {
@@ -148,13 +145,12 @@ class ServicoRAG:
             raiz.definir(entrada=obs.resumo_texto(pergunta), k=self.config.k_padrao if k is None else k)
             saida = self._perguntar(pergunta, k)
             resposta = saida["resposta"]
-            ditas = PADRAO_CITACAO.findall(resposta)
             raiz.definir(
                 recusou=resposta.strip() == RECUSA,
                 n_trechos=len(saida["trechos"]),
                 n_citacoes=len(saida["citacoes"]),
                 # Citação no texto que não veio da recuperação: sinal de alucinação.
-                citacoes_fora_dos_trechos=len(set(ditas) - {c["id"] for c in saida["citacoes"]}),
+                citacoes_fora_dos_trechos=len(saida["citacoes_descartadas"]),
                 saida=obs.resumo_texto(resposta),
             )
             return saida
@@ -169,26 +165,40 @@ class ServicoRAG:
         with obs.span("rag.recuperacao", "recuperacao", k=k) as recuperacao:
             if self.armazen.contar() == 0:
                 recuperacao.definir(indice_vazio=True, n_achados=0)
-                return {"pergunta": pergunta, "resposta": RECUSA, "citacoes": [], "trechos": []}
+                return _recusa(pergunta)
             with obs.span("rag.embedding_pergunta", "embedding"):
                 vetor = self.embeddings.codificar([pergunta])[0]
             achados = self.armazen.buscar(vetor, k)
             # Num vault pessoal o caminho da nota é dado do usuário: hash, salvo com OBS_CONTEUDO=1.
             recuperacao.definir(n_achados=len(achados), ids=obs.identificadores([t.citacao for t in achados]))
         if not achados:
-            return {"pergunta": pergunta, "resposta": RECUSA, "citacoes": [], "trechos": []}
+            return _recusa(pergunta)
         sistema, usuario = montar_mensagens(pergunta, achados)
         with obs.span("rag.geracao", "geracao", n_trechos_contexto=len(achados)) as geracao:
             texto = (self.provedor.gerar(usuario, sistema=sistema, temperatura=0.1) or "").strip()
             if not texto:
                 geracao.definir(resposta_vazia=True)
                 texto = RECUSA
+            citacoes = casar_citacoes(texto, achados)
+            validas = {citacao["id"] for citacao in citacoes}
+            descartadas = [item for item in extrair_citacoes(texto) if item not in validas]
+            if descartadas:
+                texto = remover_citacoes(texto, set(descartadas)).strip()
+            if texto != RECUSA and not citacoes:
+                # Resposta sem nenhuma fonte recuperada não é resposta do corpus.
+                geracao.definir(resposta_sem_fonte=True)
+                texto = RECUSA
         return {
             "pergunta": pergunta,
             "resposta": texto,
-            "citacoes": casar_citacoes(texto, achados),
+            "citacoes": citacoes,
+            "citacoes_descartadas": descartadas,
             "trechos": [_trecho_publico(trecho) for trecho in achados],
         }
+
+
+def _recusa(pergunta: str) -> dict:
+    return {"pergunta": pergunta, "resposta": RECUSA, "citacoes": [], "citacoes_descartadas": [], "trechos": []}
 
 
 def _trecho_publico(trecho: Registro) -> dict:

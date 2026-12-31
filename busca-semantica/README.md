@@ -6,6 +6,8 @@ O MMR evita uma lista de notas quase duplicadas.
 
 ## CLI
 
+Dentro de `busca-semantica/`, depois de instalar o pacote `comum` e as dependências ([passo a passo](../README.md#sem-docker)):
+
 ```bash
 export VAULT_CAMINHO=../dados/vault
 export CHROMA_CAMINHO=../dados/chroma

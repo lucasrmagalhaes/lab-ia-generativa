@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import re
+import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -65,7 +66,8 @@ def listar_notas(raiz: Path, limite_bytes: int = LIMITE_BYTES_PADRAO) -> list[No
             continue
         if caminho.stat().st_size > limite_bytes:
             continue
-        bruto = caminho.read_text(encoding="utf-8", errors="replace")
+        # utf-8-sig descarta o BOM do Windows. NFC junta letra e acento, para o corte não separar os dois.
+        bruto = unicodedata.normalize("NFC", caminho.read_text(encoding="utf-8-sig", errors="replace"))
         texto = bruto.replace("\r\n", "\n").replace("\r", "\n").strip()
         if not texto:
             continue

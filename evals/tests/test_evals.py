@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 import evals  # noqa: F401  (ajusta o sys.path)
-from evals import juiz, relatorio
+from evals import juiz, referencia, relatorio
 from evals.metricas import precisao_recall
 from evals.rodar import PASTA, main
 from evals.simulados import RECUSA, LLMGravadoRAG, carregar_jsonl
@@ -67,12 +67,23 @@ def test_mock_e_deterministico(tmp_path: Path):
 def test_alucinar_numa_unica_gap_question_derruba_o_piso(tmp_path: Path):
     def mudar(linha):
         if linha["id"] == "rag-g04":
-            linha["resposta"] = "Brás Cubas morreu de pneumonia."
+            linha["resposta"] = "Brás Cubas morreu de pneumonia [literatura/memorias-postumas.md#1]."
 
     pasta = _gravacoes_alteradas(tmp_path, "rag.jsonl", mudar)
     codigo, dados = _rodar(tmp_path, "--gravacoes", str(pasta))
     assert codigo == 1
     assert any("rag-g04" in alerta for alerta in dados["alertas"])
+
+
+def test_alucinacao_sem_fonte_e_barrada_pelo_servico(tmp_path: Path):
+    def mudar(linha):
+        if linha["id"] == "rag-g04":
+            linha["resposta"] = "Brás Cubas morreu de pneumonia."
+
+    pasta = _gravacoes_alteradas(tmp_path, "rag.jsonl", mudar)
+    _, dados = _rodar(tmp_path, "--gravacoes", str(pasta))
+    caso = next(c for c in dados["apps"]["rag"]["casos"] if c["id"] == "rag-g04")
+    assert caso["resposta"] == RECUSA
 
 
 def test_agente_que_nao_busca_derruba_o_piso(tmp_path: Path):
@@ -182,3 +193,21 @@ def test_main_nao_vaza_obs_ativa(tmp_path: Path, monkeypatch):
     monkeypatch.delenv("OBS_ATIVA", raising=False)
     _rodar(tmp_path, "--apps", "agente")
     assert "OBS_ATIVA" not in os.environ
+
+
+def test_numeros_publicados_tem_origem():
+    """A tabela do README sai do arquivo guardado, e o arquivo é o que o eval dá hoje."""
+
+    guardado = json.loads(referencia.ARQUIVO.read_text(encoding="utf-8"))
+    assert referencia.calcular() == guardado
+    raiz = (PASTA.parent / "README.md").read_text(encoding="utf-8")
+    for app, inicio in (
+        ("rag", "| `rag-vault`, 25 casos |"),
+        ("rag_sem_frontmatter", "| `rag-vault` sem os trechos de frontmatter (experimento) |"),
+        ("agente", "| `agente-web`, 10 casos |"),
+    ):
+        metricas = guardado[app]["metricas"]
+        acertos = sum(c["acertos"] for c in metricas["por_categoria"].values())
+        recall = f"{metricas['recuperacao']['recall_k']:.1%}" if "recuperacao" in metricas else "não se aplica"
+        linha = f"{inicio} {metricas['acerto']:.1%} ({acertos} de {metricas['casos']}) | {recall} |"
+        assert linha.replace(".", ",").replace(",md", ".md") in raiz

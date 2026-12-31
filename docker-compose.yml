@@ -6,7 +6,7 @@ name: lab-ia-generativa
 
 services:
   qdrant:
-    image: qdrant/qdrant:v1.13.4
+    image: qdrant/qdrant:v1.21.0
     restart: unless-stopped
     ports:
       - "${QDRANT_PORTA:-127.0.0.1:6333}:6333"
@@ -27,12 +27,18 @@ services:
     environment:
       LLM_PROVEDOR: ${LLM_PROVEDOR:-gemini}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
-      GEMINI_MODELO: ${GEMINI_MODELO:-gemini-2.5-flash}
+      GEMINI_MODELO: ${GEMINI_MODELO:-gemini-3.5-flash-lite}
       NVIDIA_API_KEY: ${NVIDIA_API_KEY:-}
       NVIDIA_MODELO: ${NVIDIA_MODELO:-meta/llama-3.1-8b-instruct}
       NVIDIA_BASE_URL: ${NVIDIA_BASE_URL:-https://integrate.api.nvidia.com/v1}
       OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
       OLLAMA_MODELO: ${OLLAMA_MODELO:-llama3.2}
+      OBS_ATIVA: ${OBS_ATIVA:-1}
+      OBS_ARQUIVO: ${OBS_ARQUIVO:-}
+      OBS_CONTEUDO: ${OBS_CONTEUDO:-0}
+      OBS_PRECO_ENTRADA_USD_MTOK: ${OBS_PRECO_ENTRADA_USD_MTOK:-}
+      OBS_PRECO_SAIDA_USD_MTOK: ${OBS_PRECO_SAIDA_USD_MTOK:-}
+      OBS_LIMITE_LATENCIA_MS: ${OBS_LIMITE_LATENCIA_MS:-}
       VAULT_CAMINHO: /dados/vault
       VAULT_REPO: ${VAULT_REPO:-}
       VAULT_TOKEN: ${VAULT_TOKEN:-}
@@ -84,12 +90,19 @@ services:
     environment:
       LLM_PROVEDOR: ${LLM_PROVEDOR:-gemini}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
-      GEMINI_MODELO: ${GEMINI_MODELO:-gemini-2.5-flash}
+      GEMINI_MODELO: ${GEMINI_MODELO:-gemini-3.5-flash-lite}
       NVIDIA_API_KEY: ${NVIDIA_API_KEY:-}
       NVIDIA_MODELO: ${NVIDIA_MODELO:-meta/llama-3.1-8b-instruct}
       NVIDIA_BASE_URL: ${NVIDIA_BASE_URL:-https://integrate.api.nvidia.com/v1}
       OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
       OLLAMA_MODELO: ${OLLAMA_MODELO:-llama3.2}
+      OBS_ATIVA: ${OBS_ATIVA:-1}
+      OBS_ARQUIVO: ${OBS_ARQUIVO:-}
+      OBS_CONTEUDO: ${OBS_CONTEUDO:-0}
+      OBS_PRECO_ENTRADA_USD_MTOK: ${OBS_PRECO_ENTRADA_USD_MTOK:-}
+      OBS_PRECO_SAIDA_USD_MTOK: ${OBS_PRECO_SAIDA_USD_MTOK:-}
+      OBS_LIMITE_LATENCIA_MS: ${OBS_LIMITE_LATENCIA_MS:-}
+      AGENTE_PRAZO_SEGUNDOS: ${AGENTE_PRAZO_SEGUNDOS:-180}
     ports:
       - "${AGENTE_PORTA:-127.0.0.1:8001}:8001"
     extra_hosts:

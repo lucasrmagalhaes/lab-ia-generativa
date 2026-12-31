@@ -211,6 +211,8 @@ class ServicoBusca:
         if origem is None:
             raise NotaAusente(f"A nota {caminho} não está no índice. Rode a indexação.")
         candidatos = [nota for nota in self.armazen.listar() if nota.caminho != caminho and nota.vetor]
+        # O MMR fica com o primeiro em caso de empate. O Chroma lista na ordem de gravação.
+        candidatos.sort(key=lambda nota: nota.caminho)
         escolhidos = selecionar_mmr(origem.vetor, candidatos, k=k, lambda_mult=lambda_mult)
         repetidos = stem_repetidos([origem.caminho] + [item.caminho for item in self.armazen.listar()])
         relacionadas = []

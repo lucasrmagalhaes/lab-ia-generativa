@@ -1,6 +1,12 @@
-"""Busca DuckDuckGo. A função de rede fica isolada para o teste injetar outra."""
+"""Busca na web pela biblioteca `ddgs`. A função de rede fica isolada para o teste injetar outra."""
 
 from __future__ import annotations
+
+from agente_web.seguranca import limpar_texto
+
+MAX_RESULTADOS = 5
+LIMITE_TITULO = 200
+LIMITE_TRECHO = 1000
 
 
 def formatar_resultados(resultados: list[dict]) -> str:
@@ -17,15 +23,16 @@ def formatar_resultados(resultados: list[dict]) -> str:
 
 def normalizar_item(item: dict) -> dict:
     return {
-        "titulo": item.get("titulo") or item.get("title") or "sem título",
-        "url": item.get("url") or item.get("href") or "",
-        "trecho": item.get("trecho") or item.get("body") or "",
+        "titulo": limpar_texto(item.get("titulo") or item.get("title"), LIMITE_TITULO) or "sem título",
+        "url": str(item.get("url") or item.get("href") or "").strip(),
+        "trecho": limpar_texto(item.get("trecho") or item.get("body"), LIMITE_TRECHO),
     }
 
 
-def buscar_duckduckgo(consulta: str, max_resultados: int = 5) -> list[dict]:
-    """Consulta o DuckDuckGo pela biblioteca gratuita `ddgs`.
+def buscar_ddgs(consulta: str, max_resultados: int = MAX_RESULTADOS) -> list[dict]:
+    """Consulta a web pela biblioteca gratuita `ddgs`, sem chave.
 
+    A `ddgs` escolhe os buscadores sozinha (Wikipédia, DuckDuckGo, Yahoo e outros).
     A região `br-pt` pede resultados em português do Brasil.
     """
 

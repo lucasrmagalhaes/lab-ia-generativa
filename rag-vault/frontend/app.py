@@ -37,6 +37,7 @@ def obter_saude():
 if "resposta" not in st.session_state:
     st.session_state.resposta = None
     st.session_state.citacoes = []
+    st.session_state.descartadas = []
     st.session_state.trechos = []
     st.session_state.relatorio = None
 
@@ -78,6 +79,7 @@ if st.button("Perguntar"):
                 corpo = chamar("POST", "/perguntar", {"pergunta": pergunta.strip()})
             st.session_state.resposta = corpo.get("resposta", "")
             st.session_state.citacoes = corpo.get("citacoes", [])
+            st.session_state.descartadas = corpo.get("citacoes_descartadas", [])
             st.session_state.trechos = corpo.get("trechos", [])
         except httpx.HTTPError as exc:
             detalhe = exc.response.text if getattr(exc, "response", None) is not None else str(exc)
@@ -95,6 +97,8 @@ if st.session_state.resposta:
     for citacao in st.session_state.citacoes:
         st.markdown(f"**[{citacao['id']}]**")
         st.caption(citacao.get("titulo") or citacao["caminho"])
+    if st.session_state.descartadas:
+        st.warning("O modelo citou fonte que não estava entre os trechos. A citação foi retirada.")
     with st.expander("Trechos consultados"):
         for trecho in st.session_state.trechos:
             st.markdown(f"`{trecho['caminho']}`")
