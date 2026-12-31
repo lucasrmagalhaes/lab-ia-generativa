@@ -1,6 +1,6 @@
 # Pergunte ao corpus
 
-RAG de notas Markdown. A resposta cita o arquivo no formato `[caminho#indice]`. Se os trechos recuperados não tiverem a resposta, o texto é `Não encontrei isso no vault.`
+RAG de notas Markdown. A resposta cita o arquivo no formato `[caminho#indice]`. Se os trechos recuperados não tiverem a resposta, ou se o modelo responder sem citar nenhum deles, o texto é `Não encontrei isso no vault.` Citação de fonte que não foi recuperada sai do texto e aparece em `citacoes_descartadas`.
 
 O banco vetorial é o Qdrant. O embedding é local, na CPU.
 
@@ -28,10 +28,10 @@ Na raiz do repositório: `pytest rag-vault/tests comum/tests`. Não precisa de Q
 
 ## Rodar a API fora do Compose
 
-Suba um Qdrant, exporte `QDRANT_URL`, `VAULT_CAMINHO` e a chave do provedor (`GEMINI_API_KEY`, ou outro valor de `LLM_PROVEDOR`), instale `comum` e `requirements.txt` (com a roda CPU do PyTorch antes do sentence-transformers) e execute:
+Suba um Qdrant, exporte `QDRANT_URL`, `VAULT_CAMINHO` e a chave do provedor (`GEMINI_API_KEY`, ou outro valor de `LLM_PROVEDOR`). Com as dependências instaladas ([passo a passo](../README.md#sem-docker)), execute na raiz:
 
 ```bash
-uvicorn rag_vault.api:app --host 127.0.0.1 --port 8000
+uvicorn --app-dir rag-vault rag_vault.api:app --host 127.0.0.1 --port 8000
 ```
 
 O passo a passo da stack está no README da raiz.

@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 import evals  # noqa: F401  (ajusta o sys.path)
-from evals import juiz, relatorio
+from evals import juiz, referencia, relatorio
 from evals.metricas import precisao_recall
 from evals.rodar import PASTA, main
 from evals.simulados import RECUSA, LLMGravadoRAG, carregar_jsonl
@@ -193,3 +193,21 @@ def test_main_nao_vaza_obs_ativa(tmp_path: Path, monkeypatch):
     monkeypatch.delenv("OBS_ATIVA", raising=False)
     _rodar(tmp_path, "--apps", "agente")
     assert "OBS_ATIVA" not in os.environ
+
+
+def test_numeros_publicados_tem_origem():
+    """A tabela do README sai do arquivo guardado, e o arquivo é o que o eval dá hoje."""
+
+    guardado = json.loads(referencia.ARQUIVO.read_text(encoding="utf-8"))
+    assert referencia.calcular() == guardado
+    raiz = (PASTA.parent / "README.md").read_text(encoding="utf-8")
+    for app, inicio in (
+        ("rag", "| `rag-vault`, 25 casos |"),
+        ("rag_sem_frontmatter", "| `rag-vault` sem os trechos de frontmatter (experimento) |"),
+        ("agente", "| `agente-web`, 10 casos |"),
+    ):
+        metricas = guardado[app]["metricas"]
+        acertos = sum(c["acertos"] for c in metricas["por_categoria"].values())
+        recall = f"{metricas['recuperacao']['recall_k']:.1%}" if "recuperacao" in metricas else "não se aplica"
+        linha = f"{inicio} {metricas['acerto']:.1%} ({acertos} de {metricas['casos']}) | {recall} |"
+        assert linha.replace(".", ",").replace(",md", ".md") in raiz

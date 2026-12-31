@@ -9,9 +9,9 @@ O corpus versionado é público: trechos de Machado de Assis (domínio público)
 | Pasta | O que faz |
 | --- | --- |
 | `rag-vault/` | Indexa notas Markdown no Qdrant e responde em HTTP, citando `[caminho#indice]`. Se os trechos não bastam, a frase é exatamente `Não encontrei isso no vault.` |
-| `agente-web/` | Agente ReAct (LangChain) com busca DuckDuckGo. `POST /pesquisar` devolve resumo em português e as URLs que a busca retornou. |
+| `agente-web/` | Agente ReAct (LangChain) com busca na web pela biblioteca `ddgs`. Lê os trechos da busca, sem abrir as páginas. `POST /pesquisar` devolve resumo em português e as URLs que a busca retornou. |
 | `busca-semantica/` | Um vetor por nota no Chroma, MMR e sugestão de `[[wikilink]]`. Não chama LLM. |
-| `fine-tuning/` | QLoRA de um modelo pequeno para classificar e-mail sintético em cinco categorias. O treino pede GPU NVIDIA e está no notebook de Colab. |
+| `fine-tuning/` | QLoRA de um modelo pequeno para classificar e-mail sintético em cinco categorias. O treino pede GPU NVIDIA e está no notebook de Colab. Nenhum modelo treinado nem métrica de treino está no repositório. |
 | `comum/` | Provedor de LLM, embeddings locais, leitura das notas e observabilidade (traces em JSON). Os serviços importam daqui. |
 | `evals/` | Golden set e eval do RAG e do agente, com modo mock no CI e piso mínimo. Ver [evals/README.md](evals/README.md). |
 
@@ -29,7 +29,7 @@ flowchart LR
   chroma[("Chroma")]
   agente["agente-web<br/>FastAPI"]
   llm["Provedor de LLM<br/>variável LLM_PROVEDOR"]
-  web["DuckDuckGo"]
+  web["Buscadores<br/>via ddgs"]
   treino["fine-tuning<br/>QLoRA"]
   csv["emails.csv<br/>sintético"]
 
@@ -53,7 +53,7 @@ A reindexação do RAG e da busca semântica compara o SHA-256 de cada arquivo. 
 - Python 3.11, FastAPI, Pydantic, Uvicorn, HTTPX
 - Qdrant e Chroma
 - sentence-transformers na CPU
-- LangChain, no agente, com a biblioteca `ddgs`
+- LangChain, no agente, com a biblioteca `ddgs`, que escolhe os buscadores (Wikipédia, DuckDuckGo, Yahoo e outros)
 - Streamlit na interface
 - Provedor de LLM por HTTP: Gemini, NVIDIA NIM ou Ollama. O pacote `openai` não entra no projeto
 - QLoRA com Transformers, PEFT e bitsandbytes, no modelo `Qwen/Qwen2.5-0.5B-Instruct`
@@ -61,13 +61,15 @@ A reindexação do RAG e da busca semântica compara o SHA-256 de cada arquivo. 
 
 ## Como rodar
 
-Os testes não pedem chave, Qdrant nem modelo de embedding.
+Os testes não pedem chave, rede, Qdrant nem modelo de embedding. Precisa de Python 3.11 ou mais novo.
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements-dev.txt
 pytest
+python -m evals              # eval mock, com piso mínimo
+python -m evals.referencia   # confere os números publicados
 ```
 
 Para subir a stack:
@@ -126,13 +128,22 @@ Cada serviço também lê `VAULT_CAMINHO` dentro do container (o Compose monta a
 
 ### Sem Docker
 
-Na raiz, `pip install -e .` instala o pacote `comum`. Qdrant local: `docker run -p 6333:6333 qdrant/qdrant:v1.13.4`. Exporte `QDRANT_URL`, `VAULT_CAMINHO` e a chave do provedor, instale as dependências da pasta e suba com Uvicorn, por exemplo:
+Na raiz, com o ambiente virtual ativo. O `pip install -e .` instala o pacote `comum`, que os três serviços importam. O PyTorch de CPU vem antes, para não baixar a versão de GPU.
 
 ```bash
-uvicorn rag_vault.api:app --host 127.0.0.1 --port 8000
+pip install torch --index-url https://download.pytorch.org/whl/cpu
+pip install -e . -r rag-vault/requirements.txt -r agente-web/requirements.txt -r busca-semantica/requirements.txt
+export VAULT_CAMINHO="$PWD/dados/vault" CHROMA_CAMINHO="$PWD/dados/chroma"
+export LLM_PROVEDOR=ollama   # ou gemini, com GEMINI_API_KEY
+
+uvicorn --app-dir rag-vault rag_vault.api:app --host 127.0.0.1 --port 8000
+uvicorn --app-dir agente-web agente_web.api:app --host 127.0.0.1 --port 8001
+uvicorn --app-dir busca-semantica busca_semantica.api:app --host 127.0.0.1 --port 8002
 ```
 
-O comando roda dentro de `rag-vault/`, com o `PYTHONPATH` apontando para essa pasta. Os READMEs de `agente-web/`, `busca-semantica/` e `fine-tuning/` repetem o caminho de cada serviço. A suíte de testes usa armazenamento em memória e não precisa do Qdrant.
+Cada `uvicorn` ocupa um terminal. O `rag-vault` precisa de um Qdrant em `QDRANT_URL` (padrão `http://127.0.0.1:6333`), por exemplo `docker run -p 127.0.0.1:6333:6333 qdrant/qdrant:v1.21.0`. Use caminho absoluto em `VAULT_CAMINHO`: uma pasta que não existe é criada vazia, e a indexação termina com zero notas. Para experimentar sem modelo nem chave, `EMBEDDINGS_PROVEDOR=falso` e `LLM_PROVEDOR=falso` sobem os serviços com respostas de teste.
+
+A suíte de testes usa armazenamento em memória e não precisa do Qdrant.
 
 ## Evals e observabilidade
 
@@ -158,14 +169,23 @@ Machado de Assis morreu em 1908. Os trechos estão com ortografia atualizada a p
 
 ## Resultados
 
-Este repositório não inclui métrica medida de treino, nem avaliação humana. As métricas de recuperação e de resposta registradas vêm do eval mock (`python -m evals`), que usa dublês de embedding e de LLM. Elas travam regressão do código, mas não medem a qualidade do Gemini. Para isso existe o `--modo real`, que não tem resultado versionado.
+Este repositório não inclui métrica medida de treino, nem avaliação humana, nem resultado com LLM de verdade. Os números abaixo vêm do eval mock, que usa dublês de embedding e de LLM, com respostas escritas à mão. Eles travam regressão do código e não dizem nada sobre a qualidade do Gemini. Para isso existe o `--modo real`, que ninguém registrou aqui: não reproduzido.
+
+| Eval mock | Acerto | Recall@4 |
+| --- | --- | --- |
+| `rag-vault`, 25 casos | 80,0% (20 de 25) | 57,1% |
+| `rag-vault` sem os trechos de frontmatter (experimento) | 88,0% (22 de 25) | 71,4% |
+| `agente-web`, 10 casos | 100,0% (10 de 10) | não se aplica |
+
+Origem: [evals/referencia/mock.json](evals/referencia/mock.json). `python -m evals.referencia` refaz a conta e compara, e um teste confere a tabela.
 
 O que está versionado, e dá para conferir no código e nos testes:
 
 - O corpus de exemplo tem 5 notas Markdown.
 - `fine-tuning/dados/emails.csv` tem 25 e-mails sintéticos, cinco em cada categoria: pessoal, trabalho, financeiro, newsletter, urgente. Não há caixa de entrada real.
 - A configuração QLoRA em `fine-tuning/treinar_qlora.py` usa `Qwen/Qwen2.5-0.5B-Instruct`, 4 bits NF4, `r=8`, `lora_alpha=16`, `lora_dropout=0.05` e os módulos de atenção e do MLP. O padrão da linha de comando é 40 passos. O script recusa treinar quando não há CUDA e termina com código 2.
-- A API do RAG descarta citação cujo identificador não estava entre os trechos recuperados.
+- A API do RAG tira do texto a citação cujo identificador não estava entre os trechos recuperados, e a informa em `citacoes_descartadas`. Resposta sem nenhuma fonte recuperada vira a frase de recusa.
+- O agente web descarta endereço interno, tira do resumo o link que a busca não devolveu e tem limite de tempo, tamanho e passos. Ver [agente-web/README.md](agente-web/README.md#limites-de-segurança).
 - A reindexação incremental e a recusa com índice vazio têm teste automatizado. `pytest` cobre isso sem baixar modelo.
 
 ## Variáveis de ambiente
@@ -175,7 +195,7 @@ O modelo está em `.env.example`. Resumo:
 | Variável | Papel |
 | --- | --- |
 | `LLM_PROVEDOR` | `gemini`, `nvidia` ou `ollama` |
-| `GEMINI_API_KEY`, `GEMINI_MODELO` | Google AI Studio. Padrão do modelo: `gemini-2.5-flash` |
+| `GEMINI_API_KEY`, `GEMINI_MODELO` | Google AI Studio. Padrão do modelo: `gemini-3.5-flash-lite` |
 | `NVIDIA_API_KEY`, `NVIDIA_MODELO`, `NVIDIA_BASE_URL` | NVIDIA NIM. Padrão do modelo: `meta/llama-3.1-8b-instruct` |
 | `OLLAMA_BASE_URL`, `OLLAMA_MODELO` | Modelo local. Padrão: `llama3.2` |
 | `VAULT_CAMINHO_HOST` | Pasta de notas no host. Padrão: `./dados/vault` |
@@ -183,6 +203,7 @@ O modelo está em `.env.example`. Resumo:
 | `QDRANT_COLECAO`, `CHROMA_COLECAO` | Nome das coleções. Padrão: `notas_exemplo` |
 | `EMBEDDING_MODELO`, `EMBEDDINGS_PROVEDOR` | Embedding local, ou `falso` nos testes |
 | `QDRANT_PORTA`, `RAG_PORTA`, `RAG_UI_PORTA`, `AGENTE_PORTA`, `BUSCA_PORTA` | Bind no host. Padrão: `127.0.0.1` |
+| `AGENTE_PRAZO_SEGUNDOS` | Tempo máximo de uma pesquisa do agente. Padrão: 180 |
 | `OBS_ATIVA`, `OBS_ARQUIVO`, `OBS_CONTEUDO` | Traces em JSON. Padrão: ligado, no stderr, sem o texto das perguntas |
 | `OBS_PRECO_ENTRADA_USD_MTOK`, `OBS_PRECO_SAIDA_USD_MTOK`, `OBS_LIMITE_LATENCIA_MS` | Preço para o custo estimado e alerta de latência |
 
