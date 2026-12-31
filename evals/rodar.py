@@ -96,9 +96,9 @@ def executar(args: argparse.Namespace) -> dict:
         def fabrica(caso: dict):
             gravada = caso.get("busca_gravada") or {}
             if args.modo == "real" and args.busca == "real":
-                from agente_web.busca import buscar_duckduckgo
+                from agente_web.busca import buscar_ddgs
 
-                buscador = buscar_duckduckgo
+                buscador = buscar_ddgs
             else:
                 buscador = BuscaGravada(gravada.get("resultados"), gravada.get("erro"))
             provedor = provedor_real if args.modo == "real" else LLMGravadoAgente(turnos.get(caso["id"], []))

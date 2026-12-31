@@ -62,7 +62,8 @@ def avaliar_caso(caso: dict, saida: dict | None, erro: BaseException | None, cha
     resumo = saida.get("resumo", "")
     retornadas = [f.get("url") for f in saida.get("fontes", [])]
     citadas = urls(resumo)
-    inventadas = [u for u in citadas if u not in retornadas]
+    # A API já tira do resumo o link que a busca não devolveu. A métrica conta os dois.
+    inventadas = saida.get("urls_removidas", []) + [u for u in citadas if u not in retornadas]
     esperadas = caso.get("urls_esperadas", [])
     faltando_url = [u for u in esperadas if u not in citadas]
     faltando_termo = [g for g in caso.get("termos_esperados", []) if not any(contem(resumo, t) for t in g)]
