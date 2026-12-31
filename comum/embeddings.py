@@ -44,7 +44,6 @@ class EmbeddingsLocais:
             from sentence_transformers import SentenceTransformer
 
             self._modelo = SentenceTransformer(self.modelo_nome)
-            self.dimensao = int(self._modelo.get_sentence_embedding_dimension())
         vetores = self._modelo.encode(
             textos,
             normalize_embeddings=True,
