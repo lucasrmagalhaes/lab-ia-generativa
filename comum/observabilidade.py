@@ -43,7 +43,8 @@ logger = logging.getLogger("observabilidade")
 # gratuito do Gemini custa zero na fatura, mas a estimativa mostra o que a
 # mesma carga custaria no nível pago. Ollama e NIM gratuito ficam em zero.
 PRECOS_USD_MTOK: dict[str, tuple[float, float]] = {
-    "gemini-2.5-flash": (0.30, 2.50),
+    "gemini-3.5-flash-lite": (0.30, 2.50),
+    "gemini-2.5-flash": (0.30, 2.50),  # descontinuado: o Google atende com o gemini-3.5-flash-lite
     "gemini-2.5-flash-lite": (0.10, 0.40),
     "gemini-2.5-pro": (1.25, 10.00),
 }

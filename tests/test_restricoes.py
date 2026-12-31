@@ -86,3 +86,12 @@ def test_compose_declara_os_servicos():
     for nome in ("qdrant", "rag-vault-api", "rag-vault-ui", "agente-web", "busca-semantica"):
         assert nome in texto
     assert "openai" not in texto.lower()
+
+
+def test_compose_repassa_as_variaveis_do_env_de_exemplo():
+    """Variável no .env que o Compose não usa engana: a pessoa muda e nada acontece."""
+
+    exemplo = (RAIZ / ".env.example").read_text(encoding="utf-8")
+    compose = (RAIZ / "docker-compose.yml").read_text(encoding="utf-8")
+    faltam = [v for v in re.findall(r"(?m)^([A-Z_]+)=", exemplo) if "${" + v + ":-" not in compose]
+    assert faltam == []

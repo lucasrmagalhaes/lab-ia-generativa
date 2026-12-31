@@ -57,7 +57,7 @@ def test_gemini_interpreta_resposta_e_ignora_raciocinio():
         )
 
     cliente = httpx.Client(transport=httpx.MockTransport(handler))
-    provedor = ProvedorGemini(api_key="chave-teste", modelo="gemini-2.5-flash", cliente=cliente)
+    provedor = ProvedorGemini(api_key="chave-teste", modelo="gemini-3.5-flash-lite", cliente=cliente)
     assert provedor.gerar("oi", sistema="sistema") == "olá do vault"
 
 

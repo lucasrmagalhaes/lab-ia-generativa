@@ -108,7 +108,7 @@ def test_gemini_registra_usage_metadata_e_custo_sem_vazar_chave():
         )
 
     cliente = httpx.Client(transport=httpx.MockTransport(responder))
-    provedor = ProvedorGemini(api_key=CHAVE_FALSA, modelo="gemini-2.5-flash", cliente=cliente)
+    provedor = ProvedorGemini(api_key=CHAVE_FALSA, modelo="gemini-3.5-flash-lite", cliente=cliente)
     with obs.coletar() as registros:
         with obs.trace("raiz") as raiz:
             assert provedor.gerar("pergunta") == "oi"
@@ -176,7 +176,7 @@ def test_usage_metadata_estranho_nao_derruba_o_gemini():
         )
 
     cliente = httpx.Client(transport=httpx.MockTransport(responder))
-    provedor = ProvedorGemini(api_key=CHAVE_FALSA, modelo="gemini-2.5-flash", cliente=cliente)
+    provedor = ProvedorGemini(api_key=CHAVE_FALSA, modelo="gemini-3.5-flash-lite", cliente=cliente)
     with obs.coletar() as registros:
         assert provedor.gerar("pergunta") == "oi"
     assert registros[0]["status"] == "ok"

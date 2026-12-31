@@ -7,7 +7,7 @@ from typing import Iterable
 
 from comum.observabilidade import PRECOS_USD_MTOK
 
-MODELO_REFERENCIA = "gemini-2.5-flash"
+MODELO_REFERENCIA = "gemini-3.5-flash-lite"
 
 
 def taxa(valores: Iterable[bool]) -> float | None:
