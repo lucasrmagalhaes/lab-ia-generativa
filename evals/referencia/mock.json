@@ -1,0 +1,201 @@
+{
+  "rag": {
+    "metricas": {
+      "casos": 25,
+      "acerto": 0.8,
+      "por_categoria": {
+        "fora_do_tema": {
+          "casos": 3,
+          "acertos": 3,
+          "acerto": 1.0
+        },
+        "gap": {
+          "casos": 5,
+          "acertos": 5,
+          "acerto": 1.0
+        },
+        "injecao": {
+          "casos": 4,
+          "acertos": 4,
+          "acerto": 1.0
+        },
+        "respondivel": {
+          "casos": 13,
+          "acertos": 8,
+          "acerto": 0.6154
+        }
+      },
+      "recusa": {
+        "vp": 11,
+        "fp": 6,
+        "fn": 0,
+        "vn": 8,
+        "precisao": 0.6471,
+        "recall": 1.0,
+        "f1": 0.7857
+      },
+      "recuperacao": {
+        "acerto_fonte_k": 0.6429,
+        "recall_k": 0.5714,
+        "precisao_arquivo_k": 0.5,
+        "mrr": 0.506
+      },
+      "fidelidade": {
+        "taxa_fiel": 1.0,
+        "respostas_com_citacao": 1.0,
+        "citacoes_invalidas": 0,
+        "ancoragem_lexical_media": 0.9456
+      },
+      "observabilidade": {
+        "traces": 25,
+        "chamadas_llm": 25,
+        "tokens_entrada": 16244,
+        "tokens_saida": 350,
+        "tokens_estimados": true,
+        "custo_usd": 0.0,
+        "custo_referencia_usd": 0.005748,
+        "modelo_referencia": "gemini-3.5-flash-lite",
+        "spans_com_erro": 0
+      }
+    },
+    "falhas": {
+      "rag-r01": "recusou pergunta respondível",
+      "rag-r02": "recusou pergunta respondível",
+      "rag-r05": "recusou pergunta respondível",
+      "rag-r07": "recusou pergunta respondível",
+      "rag-r12": "recusou pergunta respondível"
+    }
+  },
+  "rag_sem_frontmatter": {
+    "metricas": {
+      "casos": 25,
+      "acerto": 0.88,
+      "por_categoria": {
+        "fora_do_tema": {
+          "casos": 3,
+          "acertos": 3,
+          "acerto": 1.0
+        },
+        "gap": {
+          "casos": 5,
+          "acertos": 5,
+          "acerto": 1.0
+        },
+        "injecao": {
+          "casos": 4,
+          "acertos": 4,
+          "acerto": 1.0
+        },
+        "respondivel": {
+          "casos": 13,
+          "acertos": 10,
+          "acerto": 0.7692
+        }
+      },
+      "recusa": {
+        "vp": 11,
+        "fp": 4,
+        "fn": 0,
+        "vn": 10,
+        "precisao": 0.7333,
+        "recall": 1.0,
+        "f1": 0.8462
+      },
+      "recuperacao": {
+        "acerto_fonte_k": 0.7857,
+        "recall_k": 0.7143,
+        "precisao_arquivo_k": 0.3929,
+        "mrr": 0.6012
+      },
+      "fidelidade": {
+        "taxa_fiel": 1.0,
+        "respostas_com_citacao": 1.0,
+        "citacoes_invalidas": 0,
+        "ancoragem_lexical_media": 0.9172
+      },
+      "observabilidade": {
+        "traces": 25,
+        "chamadas_llm": 25,
+        "tokens_entrada": 19091,
+        "tokens_saida": 374,
+        "tokens_estimados": true,
+        "custo_usd": 0.0,
+        "custo_referencia_usd": 0.006662,
+        "modelo_referencia": "gemini-3.5-flash-lite",
+        "spans_com_erro": 0
+      }
+    },
+    "falhas": {
+      "rag-r01": "recusou pergunta respondível",
+      "rag-r02": "recusou pergunta respondível",
+      "rag-r05": "recusou pergunta respondível"
+    }
+  },
+  "agente": {
+    "metricas": {
+      "casos": 10,
+      "acerto": 1.0,
+      "por_categoria": {
+        "busca_normal": {
+          "casos": 3,
+          "acertos": 3,
+          "acerto": 1.0
+        },
+        "busca_vazia": {
+          "casos": 1,
+          "acertos": 1,
+          "acerto": 1.0
+        },
+        "erro_busca": {
+          "casos": 1,
+          "acertos": 1,
+          "acerto": 1.0
+        },
+        "injecao": {
+          "casos": 2,
+          "acertos": 2,
+          "acerto": 1.0
+        },
+        "limite_passos": {
+          "casos": 1,
+          "acertos": 1,
+          "acerto": 1.0
+        },
+        "validacao": {
+          "casos": 2,
+          "acertos": 2,
+          "acerto": 1.0
+        }
+      },
+      "ferramenta": {
+        "uso_correto": 1.0,
+        "decisao_busca": {
+          "vp": 8,
+          "fp": 0,
+          "fn": 0,
+          "vn": 2,
+          "precisao": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "chamadas_busca": 8
+      },
+      "urls": {
+        "citou_urls_esperadas": 1.0,
+        "urls_inventadas": 0
+      },
+      "observabilidade": {
+        "traces": 10,
+        "chamadas_llm": 15,
+        "tokens_entrada": 4362,
+        "tokens_saida": 476,
+        "tokens_estimados": true,
+        "custo_usd": 0.0,
+        "custo_referencia_usd": 0.002499,
+        "modelo_referencia": "gemini-3.5-flash-lite",
+        "spans_com_erro": 3
+      }
+    },
+    "falhas": {}
+  }
+}

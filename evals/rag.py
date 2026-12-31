@@ -127,8 +127,10 @@ def avaliar_caso(caso: dict, saida: dict, juiz=None) -> dict:
     return resultado
 
 
-def rodar(casos: list[dict], servico: ServicoRAG, juiz=None, k: int = 4) -> dict:
+def rodar(casos: list[dict], servico: ServicoRAG, juiz=None, k: int = 4, sem_frontmatter: bool = False) -> dict:
     servico.indexar(forcar=True)
+    if sem_frontmatter:  # experimento de evals/referencia.py; só com o armazém em memória
+        servico.armazen.registros = [r for r in servico.armazen.registros if not r.texto.startswith("---")]
     resultados = []
     with obs.coletar() as registros:
         for caso in casos:
