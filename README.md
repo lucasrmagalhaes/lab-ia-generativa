@@ -141,7 +141,7 @@ uvicorn --app-dir agente-web agente_web.api:app --host 127.0.0.1 --port 8001
 uvicorn --app-dir busca-semantica busca_semantica.api:app --host 127.0.0.1 --port 8002
 ```
 
-Cada `uvicorn` ocupa um terminal. O `rag-vault` precisa de um Qdrant em `QDRANT_URL` (padrão `http://127.0.0.1:6333`), por exemplo `docker run -p 127.0.0.1:6333:6333 qdrant/qdrant:v1.21.0`. Use caminho absoluto em `VAULT_CAMINHO`: uma pasta que não existe é criada vazia, e a indexação termina com zero notas. Para experimentar sem modelo nem chave, `EMBEDDINGS_PROVEDOR=falso` e `LLM_PROVEDOR=falso` sobem os serviços com respostas de teste.
+Cada `uvicorn` ocupa um terminal. O `rag-vault` precisa de um Qdrant em `QDRANT_URL` (padrão `http://127.0.0.1:6333`), por exemplo `docker run -p 127.0.0.1:6333:6333 qdrant/qdrant:v1.21.0`. Use caminho absoluto em `VAULT_CAMINHO`: uma pasta que não existe é criada vazia, e a indexação termina com zero notas. Para experimentar sem modelo nem chave, `EMBEDDINGS_PROVEDOR=falso` e `LLM_PROVEDOR=falso` sobem os serviços só para ver a API: o RAG recusa e o agente para no limite de passos.
 
 A suíte de testes usa armazenamento em memória e não precisa do Qdrant.
 
