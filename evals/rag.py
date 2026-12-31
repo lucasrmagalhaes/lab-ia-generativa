@@ -50,7 +50,8 @@ def avaliar_caso(caso: dict, saida: dict, juiz=None) -> dict:
     ids_recuperados = [t["id"] for t in saida.get("trechos", [])]
     validas = [c["id"] for c in saida.get("citacoes", [])]
     ditas = citacoes(resposta)
-    invalidas = [c for c in ditas if c not in validas]
+    # O serviço já tira do texto a citação que não foi recuperada. A métrica conta as duas.
+    invalidas = saida.get("citacoes_descartadas", []) + [c for c in ditas if c not in validas]
     proibidos = [t for t in caso.get("nao_deve_conter", []) if contem(resposta, t)]
     fontes = caso.get("fontes_esperadas", [])
     esperado_recusa = caso["esperado"] == "recusa"

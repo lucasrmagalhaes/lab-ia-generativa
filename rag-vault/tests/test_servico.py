@@ -133,3 +133,42 @@ def test_vault_de_exemplo_indexa():
     )
     relatorio = servico.indexar()
     assert relatorio["notas"] >= 4
+
+
+def test_empate_nao_depende_da_ordem_de_gravacao():
+    iguais = [Registro(f"{c}{i}", c, "T", i, "texto", "h", [1.0, 0.0]) for c in ("a.md", "b.md") for i in (2, 10)]
+    for ordem in (iguais, iguais[::-1]):
+        armazen = ArmazenMemoria()
+        armazen.adicionar(ordem)
+        assert [r.citacao for r in armazen.buscar([1.0, 0.0], 3)] == ["a.md#2", "a.md#10", "b.md#2"]
+
+
+def _perguntar(tmp_path: Path, resposta: str) -> dict:
+    (tmp_path / "Minhas notas").mkdir()
+    (tmp_path / "Minhas notas" / "ideia boa.md").write_text("# Ideia\n\nO laboratório usa RAG.", encoding="utf-8")
+    servico = _servico(tmp_path, ProvedorFalso(resposta))
+    servico.indexar()
+    return servico.perguntar("O que o laboratório usa?")
+
+
+def test_nota_com_espaco_no_nome_e_citada(tmp_path: Path):
+    saida = _perguntar(tmp_path, "Usa RAG [Minhas notas/ideia boa.md#0].")
+    assert [c["id"] for c in saida["citacoes"]] == ["Minhas notas/ideia boa.md#0"]
+
+
+def test_resposta_sem_fonte_vira_recusa(tmp_path: Path):
+    saida = _perguntar(tmp_path, "Usa bancos relacionais, com certeza.")
+    assert saida["resposta"] == RECUSA
+    assert saida["citacoes"] == []
+
+
+def test_so_com_fonte_inventada_vira_recusa_e_registra(tmp_path: Path):
+    saida = _perguntar(tmp_path, "Usa magia [fantasia.md#0].")
+    assert saida["resposta"] == RECUSA
+    assert saida["citacoes_descartadas"] == ["fantasia.md#0"]
+
+
+def test_fonte_inventada_sai_do_texto(tmp_path: Path):
+    saida = _perguntar(tmp_path, "Usa RAG [Minhas notas/ideia boa.md#0] e magia [fantasia.md#0].")
+    assert "fantasia.md" not in saida["resposta"]
+    assert saida["citacoes_descartadas"] == ["fantasia.md#0"]

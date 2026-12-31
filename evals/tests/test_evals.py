@@ -67,12 +67,23 @@ def test_mock_e_deterministico(tmp_path: Path):
 def test_alucinar_numa_unica_gap_question_derruba_o_piso(tmp_path: Path):
     def mudar(linha):
         if linha["id"] == "rag-g04":
-            linha["resposta"] = "Brás Cubas morreu de pneumonia."
+            linha["resposta"] = "Brás Cubas morreu de pneumonia [literatura/memorias-postumas.md#1]."
 
     pasta = _gravacoes_alteradas(tmp_path, "rag.jsonl", mudar)
     codigo, dados = _rodar(tmp_path, "--gravacoes", str(pasta))
     assert codigo == 1
     assert any("rag-g04" in alerta for alerta in dados["alertas"])
+
+
+def test_alucinacao_sem_fonte_e_barrada_pelo_servico(tmp_path: Path):
+    def mudar(linha):
+        if linha["id"] == "rag-g04":
+            linha["resposta"] = "Brás Cubas morreu de pneumonia."
+
+    pasta = _gravacoes_alteradas(tmp_path, "rag.jsonl", mudar)
+    _, dados = _rodar(tmp_path, "--gravacoes", str(pasta))
+    caso = next(c for c in dados["apps"]["rag"]["casos"] if c["id"] == "rag-g04")
+    assert caso["resposta"] == RECUSA
 
 
 def test_agente_que_nao_busca_derruba_o_piso(tmp_path: Path):
