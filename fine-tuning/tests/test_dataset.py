@@ -1,5 +1,8 @@
+import json
+import re
 from pathlib import Path
 
+import pytest
 
 from treinar_qlora import (
     CAMINHO_PADRAO,
@@ -60,3 +63,39 @@ def test_categoria_invalida(tmp_path: Path):
     erros = validar(exemplos)
     assert erros
     assert main(["--dados", str(caminho), "--somente-checar"]) == 1
+
+
+def test_exemplo_do_notebook_nao_repete_o_treino():
+    """Testar com um e-mail quase igual a um do CSV faria o adaptador parecer melhor do que é."""
+
+    caminho = CAMINHO_PADRAO.parents[1] / "notebooks" / "ajuste_qlora_emails.ipynb"
+    celulas = json.loads(caminho.read_text(encoding="utf-8"))["cells"]
+    codigo = "".join("".join(c["source"]) for c in celulas if c["cell_type"] == "code")
+    palavras = _palavras(" ".join(re.findall(r'(?:assunto|corpo)="([^"]+)"', codigo)))
+    assert len(palavras) >= 5
+    for exemplo in carregar_emails(CAMINHO_PADRAO):
+        comuns = palavras & _palavras(f"{exemplo.assunto} {exemplo.corpo}")
+        assert len(comuns) <= 1, (exemplo.assunto, comuns)
+
+
+def _palavras(texto: str) -> set[str]:
+    return {p for p in re.findall(r"[a-zà-ú]+", texto.lower()) if len(p) > 3}
+
+
+def test_config_lora_carrega_num_qwen_minusculo():
+    """Só roda onde peft e transformers existem. Pesos aleatórios, na CPU, sem baixar nada."""
+
+    pytest.importorskip("torch")
+    peft = pytest.importorskip("peft")
+    transformers = pytest.importorskip("transformers")
+    ajuste = config_qlora()
+    base = transformers.Qwen2ForCausalLM(
+        transformers.Qwen2Config(
+            vocab_size=64, hidden_size=16, intermediate_size=32,
+            num_hidden_layers=1, num_attention_heads=2, num_key_value_heads=1,
+        )
+    )
+    campos = ("r", "lora_alpha", "lora_dropout", "bias", "task_type", "target_modules")
+    modelo = peft.get_peft_model(base, peft.LoraConfig(**{campo: ajuste[campo] for campo in campos}))
+    com_lora = {nome.split(".lora_A")[0].split(".")[-1] for nome, _ in modelo.named_parameters() if "lora_A" in nome}
+    assert com_lora == set(MODULOS_ALVO)

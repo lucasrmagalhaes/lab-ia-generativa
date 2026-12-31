@@ -6,7 +6,15 @@ Classifica e-mails fictícios em cinco categorias: pessoal, trabalho, financeiro
 
 Pergunta sobre o conteúdo das notas cabe no `rag-vault`, que cita o arquivo. Este ajuste cabe quando a saída é um rótulo fechado, como a categoria do e-mail.
 
-O dataset de exemplo está em `dados/emails.csv`. São 25 textos inventados, cinco por categoria, sem caixa de entrada real. O repositório não guarda métrica de um treino executado.
+O dataset de exemplo está em `dados/emails.csv`. São 25 textos inventados, cinco por categoria, sem caixa de entrada real.
+
+## O que foi treinado de verdade
+
+Nada que dê para conferir aqui. O repositório tem o código, a configuração e o dataset, mas nenhum adaptador, log ou métrica de treino. O notebook está sem saídas.
+
+O que foi verificado, sem treinar: o CSV passa na validação, e a configuração LoRA carrega num Qwen2 minúsculo de pesos aleatórios, na CPU, com transformers 5.27.1 e peft 0.22.0. A quantização em 4 bits e o treino em si pedem CUDA e não foram testados.
+
+O treino usa os 25 e-mails, sem separar validação. Por isso ele demonstra o processo e não permite falar em acurácia. Para medir, reserve e-mails que o modelo nunca viu.
 
 ## Onde treinar
 
